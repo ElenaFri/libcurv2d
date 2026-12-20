@@ -1,23 +1,80 @@
 # libcurv2d
 
-`libcurv2d` is a lightweight C library designed to generate, evaluate and manipulate two-dimensional parametric curves.
+`libcurv2d` is a lightweight, portable C17 library to generate, evaluate and
+sample 2D parametric curves (circles, ellipses, and — in later milestones —
+trochoids and spirals). It is a pure math engine with no graphical dependencies.
 
-The project aims to provide a reusable mathematical foundation for applications involving geometric curves, including spirograph patterns, hypotrochoids and epitrochoids.
+**Status:** milestone 1 — core types, error handling, the generic opaque curve
+interface, the circle and ellipse families, fixed-count/fixed-step sampling, and
+a CTest suite. Trochoids, spirals, transforms, bounding boxes and the WebAssembly
+binding come later.
 
-## Planned features
+## Dependencies
 
-- Generate and evaluate 2D parametric curves.
-- Support classical curve families (trochoids, spirals, etc.).
-- Provide a simple and consistent C API.
-- Remain lightweight, portable and dependency-free.
-- Support both native and WebAssembly builds.
+Runtime: none beyond the C standard library (`libm`).
+
+Development tools to install:
+
+- A C17 compiler — **GCC** or **Clang**
+- **CMake** >= 3.16
+- A build backend — **Ninja** or **Make**
+- Optional: **Emscripten** (WASM), **Valgrind** (leak checks)
+
+```sh
+# Debian/Ubuntu
+sudo apt install build-essential clang cmake ninja-build
+
+# Fedora
+sudo dnf install gcc clang cmake ninja-build
+
+# openSUSE
+sudo zypper install gcc clang cmake ninja
+```
+
+## Build & test
+
+```sh
+cmake -S . -B build          # builds static + shared libs by default
+cmake --build build
+ctest --test-dir build --output-on-failure
+./build/examples/basic_circle
+```
+
+Build options (all `ON` except the last): `CURV2D_BUILD_STATIC`,
+`CURV2D_BUILD_SHARED`, `CURV2D_BUILD_TESTS`, `CURV2D_BUILD_EXAMPLES`,
+`CURV2D_ENABLE_WARNINGS`, and `CURV2D_WARNINGS_AS_ERRORS` (`OFF`).
+
+WebAssembly (core only; JS binding is a later milestone):
+
+```sh
+emcmake cmake -S . -B build-wasm && cmake --build build-wasm
+```
+
+## Usage
+
+```c
+#include <curv2d/curv2d.h>
+
+curv2d_circle_params_t params = { .cx = 0.0, .cy = 0.0, .r = 1.0 };
+curv2d_curve_t *curve = NULL;
+if (curv2d_circle_create(&params, &curve) != CURV2D_OK) { /* handle error */ }
+
+curv2d_sample_params_t sp = {
+    .mode = CURV2D_SAMPLE_BY_COUNT,
+    .t_start = 0.0, .t_end = 6.283185307179586, .count = 64,
+};
+
+curv2d_point_buffer_t buffer;
+if (curv2d_curve_sample_alloc(curve, &sp, &buffer) == CURV2D_OK) {
+    /* use buffer.points[0 .. buffer.count-1] */
+    curv2d_point_buffer_free(&buffer);
+}
+curv2d_curve_destroy(curve);
+```
+
+Full example: [`examples/basic_circle.c`](examples/basic_circle.c).
 
 ## Documentation
 
-- [`docs/API_DESIGN.md`](docs/API_DESIGN.md) — proposed public C API: types, error
-  handling, the generic curve interface, memory ownership and the sampling model.
-  This document is reviewed and agreed upon before the API is frozen in code.
-
-## Building
-
-*Build instructions will be added as the project develops.*
+[`docs/API_DESIGN.md`](docs/API_DESIGN.md) — the authoritative public API design
+(types, error handling, memory ownership, sampling model, full API appendix).
