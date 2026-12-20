@@ -21,6 +21,7 @@ option(CURV2D_BUILD_TESTS    "Build the unit tests"          ON)
 option(CURV2D_BUILD_EXAMPLES "Build the examples"            ON)
 option(CURV2D_ENABLE_WARNINGS "Enable a strict warning set"  ON)
 option(CURV2D_WARNINGS_AS_ERRORS "Treat warnings as errors"  OFF)
+option(CURV2D_ENABLE_COVERAGE "Build with code coverage instrumentation" OFF)
 
 # Emscripten cannot run host test executables via plain CTest.
 if(EMSCRIPTEN)
@@ -54,6 +55,17 @@ if(CURV2D_ENABLE_WARNINGS AND (CMAKE_C_COMPILER_ID MATCHES "GNU|Clang|AppleClang
     endif()
 endif()
 
+# Code coverage instrumentation (GCC/Clang). Applied to the library and the
+# tests; the CI coverage job filters the report down to src/.
+set(CURV2D_COVERAGE_FLAGS "")
+if(CURV2D_ENABLE_COVERAGE)
+    if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang|AppleClang")
+        set(CURV2D_COVERAGE_FLAGS --coverage -O0 -g -fno-inline)
+    else()
+        message(FATAL_ERROR "CURV2D_ENABLE_COVERAGE requires GCC or Clang")
+    endif()
+endif()
+
 # Helper applying the common configuration to a library target.
 function(curv2d_configure_library target)
     target_include_directories(${target}
@@ -64,6 +76,12 @@ function(curv2d_configure_library target)
             ${CMAKE_CURRENT_SOURCE_DIR}/src)
     target_compile_features(${target} PUBLIC c_std_17)
     target_compile_options(${target} PRIVATE ${CURV2D_WARNING_FLAGS})
+    if(CURV2D_COVERAGE_FLAGS)
+        # Instrument the library sources (PRIVATE) and make every consumer
+        # (tests, examples) link the coverage runtime via propagation (PUBLIC).
+        target_compile_options(${target} PRIVATE ${CURV2D_COVERAGE_FLAGS})
+        target_link_options(${target} PUBLIC --coverage)
+    endif()
     if(CURV2D_MATH_LIB)
         target_link_libraries(${target} PUBLIC ${CURV2D_MATH_LIB})
     endif()

@@ -185,7 +185,16 @@ static void test_invalid_params(curv2d_curve_t *c)
     sp.t_end = 0.0;
     CHECK(curv2d_sample_count(&sp, &n) == CURV2D_ERR_INVALID_PARAM);
 
+    /* unknown sampling mode */
+    sp.mode = (curv2d_sample_mode_t)999;
+    sp.t_start = 0.0;
+    sp.t_end = 1.0;
+    sp.count = 4;
+    sp.step = 0.1;
+    CHECK(curv2d_sample_count(&sp, &n) == CURV2D_ERR_INVALID_PARAM);
+
     /* NULL params / out_count */
+    sp.mode = CURV2D_SAMPLE_BY_COUNT;
     CHECK(curv2d_sample_count(NULL, &n) == CURV2D_ERR_NULL_POINTER);
     sp.t_start = 0.0;
     sp.t_end = 1.0;

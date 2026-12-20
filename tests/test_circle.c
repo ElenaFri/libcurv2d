@@ -71,6 +71,10 @@ int main(void)
     CHECK(curv2d_curve_evaluate(NULL, 0.0, &pt) == CURV2D_ERR_NULL_POINTER);
     CHECK(curv2d_curve_evaluate(c, 0.0, NULL) == CURV2D_ERR_NULL_POINTER);
 
+    /* done with the main curve */
+    curv2d_curve_destroy(c);
+    c = NULL;
+
     /* --- constructor sets *out_curve to NULL on error --- */
     CHECK(curv2d_circle_create(&ok, &valid) == CURV2D_OK);
     c = valid; /* make the out-param non-NULL before a failing call */

@@ -1,0 +1,22 @@
+# Codecov configuration. Coverage is measured on the library sources only;
+# the CI already filters the uploaded report to src/, this keeps the web UI and
+# status checks consistent.
+coverage:
+  status:
+    project:
+      default:
+        target: auto
+        threshold: 1%
+    patch:
+      default:
+        target: auto
+        threshold: 1%
+
+ignore:
+  - "tests/**"
+  - "examples/**"
+  - "src/internal/**"   # header-only internal declarations
+
+comment:
+  layout: "reach, diff, files"
+  require_changes: true

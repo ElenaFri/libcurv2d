@@ -1,5 +1,14 @@
 # libcurv2d
 
+[![codecov](https://codecov.io/gh/ElenaFri/libcurv2d/branch/main/graph/badge.svg)](https://codecov.io/gh/ElenaFri/libcurv2d)
+
+<!--
+  Coverage badge is produced by the CI `coverage` job (see
+  .github/workflows/ci.yml), which uploads a gcovr report to Codecov.
+  For the badge to render, enable the repository on https://codecov.io and add
+  a CODECOV_TOKEN repository secret (recommended, and required for private repos).
+-->
+
 `libcurv2d` is a lightweight, portable C17 library to generate, evaluate and
 sample 2D parametric curves (circles, ellipses, and — in later milestones —
 trochoids and spirals). It is a pure math engine with no graphical dependencies.

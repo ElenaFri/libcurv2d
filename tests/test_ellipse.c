@@ -49,6 +49,10 @@ int main(void)
         CHECK_APPROX(nx * nx + ny * ny, 1.0, 1e-12);
     }
 
+    /* done with the main curve */
+    curv2d_curve_destroy(c);
+    c = NULL;
+
     /* --- constructor sets *out_curve to NULL on error --- */
     CHECK(curv2d_ellipse_create(&ok, &valid) == CURV2D_OK);
     c = valid;
