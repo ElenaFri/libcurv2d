@@ -10,13 +10,13 @@
 -->
 
 `libcurv2d` is a lightweight, portable C17 library to generate, evaluate and
-sample 2D parametric curves (circles, ellipses, and — in later milestones —
-trochoids and spirals). It is a pure math engine with no graphical dependencies.
+sample 2D parametric curves (circles, ellipses, hypotrochoids, epitrochoids, and
+— later — spirals). It is a pure math engine with no graphical dependencies.
 
-**Status:** milestone 1 — core types, error handling, the generic opaque curve
-interface, the circle and ellipse families, fixed-count/fixed-step sampling, and
-a CTest suite. Trochoids, spirals, transforms, bounding boxes and the WebAssembly
-binding come later.
+**Status:** core types, error handling, the generic opaque curve interface,
+the **circle**, **ellipse**, **hypotrochoid** and **epitrochoid** families,
+fixed-count/fixed-step sampling, and a CTest suite. Spirals, geometric
+transforms, bounding boxes and the WebAssembly binding come later.
 
 ## Dependencies
 
@@ -81,7 +81,8 @@ if (curv2d_curve_sample_alloc(curve, &sp, &buffer) == CURV2D_OK) {
 curv2d_curve_destroy(curve);
 ```
 
-Full example: [`examples/basic_circle.c`](examples/basic_circle.c).
+Examples: [`examples/basic_circle.c`](examples/basic_circle.c) and
+[`examples/hypotrochoid.c`](examples/hypotrochoid.c).
 
 ## Documentation
 

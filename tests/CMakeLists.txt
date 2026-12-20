@@ -11,6 +11,7 @@ set(CURV2D_TESTS
     test_status
     test_circle
     test_ellipse
+    test_trochoid
     test_sampling)
 
 foreach(test_name ${CURV2D_TESTS})

@@ -88,15 +88,14 @@ Public headers live under `include/curv2d/` so includes read as
 | `curv2d/curve.h` | Generic curve interface: opaque `curv2d_curve_t`, evaluation, sampling, introspection, destruction. |
 | `curv2d/circle.h` | `curv2d_circle_params_t` + circle constructor. |
 | `curv2d/ellipse.h` | `curv2d_ellipse_params_t` + ellipse constructor. |
-| `curv2d/trochoid.h` | Hypotrochoid / epitrochoid params + constructors (and cycloid convenience). *Added in a later milestone.* |
+| `curv2d/trochoid.h` | Hypotrochoid / epitrochoid params + constructors (cycloid convenience still reserved). |
 | `curv2d/spiral.h` | Spiral params + constructors. *Added in a later milestone.* |
 
 **Umbrella include policy.** `curv2d/curv2d.h` only `#include`s headers that are
-actually shipped in the current milestone. For **milestone 1** it includes
-`types.h`, `curve.h`, `circle.h` and `ellipse.h` only; `trochoid.h` and
-`spiral.h` are added to both the tree and the umbrella when their families are
-implemented. This keeps `#include <curv2d/curv2d.h>` from ever referring to a
-non-existent header.
+actually shipped. It currently includes `types.h`, `curve.h`, `circle.h`,
+`ellipse.h` and `trochoid.h`; `spiral.h` is added to both the tree and the
+umbrella when that family is implemented. This keeps `#include <curv2d/curv2d.h>`
+from ever referring to a non-existent header.
 
 Internal implementation details (dispatch tables, per-curve state, numeric
 helpers) live under `src/` and are **never** installed.
@@ -982,9 +981,11 @@ No WASM concern leaks into `include/curv2d/`.
 
 ---
 
-## 15. First implementation milestone
+## 15. Implementation milestones
 
-This design supports an incremental build. Milestone 1 implements only:
+This design supports an incremental build.
+
+**Milestone 1 (implemented):**
 
 1. `types.h` — point, interval, status (+ `curv2d_status_string`), type tag,
    closure enum.
@@ -997,18 +998,28 @@ This design supports an incremental build. Milestone 1 implements only:
    (including BY_COUNT/BY_STEP conventions and `curv2d_sample_count` agreement),
    and memory management.
 
-Trochoids (`closure = UNKNOWN`), spirals, transforms and bounding boxes follow in
-later milestones, slotting into the same generic interface with no public API
-changes.
+**Milestone 2 (implemented):**
+
+5. `trochoid.h` — hypotrochoid and epitrochoid params + validated constructors
+   (`closure = UNKNOWN`, `suggested_domain = [0, 2π]`), reusing the generic
+   interface unchanged.
+6. Unit tests: reference points, the degenerate `d = 0` circle, the `R = 2r`
+   ellipse identity, the distance envelope, parameter validation (including the
+   `r > 0` division-by-zero guard), and non-finite surfacing for very large `t`
+   (exercising the partial-result sampling path).
+
+Spirals, transforms and bounding boxes follow in later milestones, slotting into
+the same generic interface with no public API changes.
 
 ---
 
 ## 16. Appendix — consolidated public API
 
 This appendix is the authoritative, copy-ready summary of the public surface.
-Symbols are tagged **[M1]** (implemented in milestone 1) or **[reserved]**
-(declared/named now for consistency, implemented later). Reserved symbols are
-*not* shipped in milestone 1 and may be refined before they land.
+Symbols are tagged **[M1]** (milestone 1: core, circle, ellipse, sampling),
+**[M2]** (milestone 2: trochoids), or **[reserved]** (declared/named now for
+consistency, implemented later). Reserved symbols are *not* shipped yet and may
+be refined before they land.
 
 ### 16.1 `curv2d/types.h`  [M1]
 
@@ -1055,9 +1066,9 @@ const char *curv2d_status_string(curv2d_status_t status);  /* [M1] */
 #define CURV2D_VERSION (CURV2D_VERSION_MAJOR*10000 + CURV2D_VERSION_MINOR*100 + CURV2D_VERSION_PATCH)
 
 const char *curv2d_version_string(void);
-/* Umbrella header: includes ONLY the headers shipped in the current milestone.
-   Milestone 1: types.h, curve.h, circle.h, ellipse.h.
-   (trochoid.h and spiral.h are added here once those families are implemented.) */
+/* Umbrella header: includes ONLY the headers actually shipped.
+   Currently: types.h, curve.h, circle.h, ellipse.h, trochoid.h.
+   (spiral.h is added here once that family is implemented.) */
 ```
 
 ### 16.3 `curv2d/curve.h`
@@ -1146,7 +1157,7 @@ curv2d_status_t curv2d_ellipse_create(const curv2d_ellipse_params_t *params,
 /* curv2d_status_t curv2d_ellipse_get_params(...);  [reserved] */
 ```
 
-### 16.6 `curv2d/trochoid.h`  [reserved — later milestone]
+### 16.6 `curv2d/trochoid.h`  [M2 — implemented; cycloid wrappers reserved]
 
 ```c
 typedef struct { double R, r, d; } curv2d_hypotrochoid_params_t;
@@ -1164,8 +1175,10 @@ curv2d_status_t curv2d_epicycloid_create (const curv2d_epitrochoid_params_t *par
                                           curv2d_curve_t **out_curve);
 ```
 
-### 16.7 Reserved beyond milestone 1 (summary)
+### 16.7 Reserved (summary)
 
+- `curv2d_hypocycloid_create` / `curv2d_epicycloid_create` — trochoid `d == r`
+  convenience wrappers (§6.2).
 - `curv2d/spiral.h` — Archimedean / logarithmic spiral params + constructors.
 - `curv2d_affine_t`, `curv2d_curve_transformed_create`, affine builders (§12.1).
 - `curv2d_bounds_t`, `curv2d_curve_bounds_exact`, `curv2d_curve_bounds_sampled` (§12.2).

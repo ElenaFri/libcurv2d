@@ -5,8 +5,8 @@
  * in the current milestone.
  *
  * NOTE: this header includes ONLY the family headers that actually exist in the
- * current milestone. Milestone 1 ships circle and ellipse; trochoid.h and
- * spiral.h will be added here once those families are implemented.
+ * current milestone. It currently ships circle, ellipse and the trochoids;
+ * spiral.h will be added here once that family is implemented.
  */
 #ifndef CURV2D_CURV2D_H
 #define CURV2D_CURV2D_H
@@ -23,6 +23,7 @@
 #include <curv2d/curve.h>
 #include <curv2d/circle.h>
 #include <curv2d/ellipse.h>
+#include <curv2d/trochoid.h>
 
 #ifdef __cplusplus
 extern "C" {

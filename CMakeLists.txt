@@ -35,7 +35,8 @@ set(CURV2D_SOURCES
     src/core/status.c
     src/core/version.c
     src/curves/circle.c
-    src/curves/ellipse.c)
+    src/curves/ellipse.c
+    src/curves/trochoid.c)
 
 # libm is a separate library only on some platforms (notably Linux).
 if(NOT (EMSCRIPTEN OR WIN32 OR APPLE))
