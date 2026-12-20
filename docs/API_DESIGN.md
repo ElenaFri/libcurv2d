@@ -89,12 +89,11 @@ Public headers live under `include/curv2d/` so includes read as
 | `curv2d/circle.h` | `curv2d_circle_params_t` + circle constructor. |
 | `curv2d/ellipse.h` | `curv2d_ellipse_params_t` + ellipse constructor. |
 | `curv2d/trochoid.h` | Hypotrochoid / epitrochoid params + constructors (cycloid convenience still reserved). |
-| `curv2d/spiral.h` | Spiral params + constructors. *Added in a later milestone.* |
+| `curv2d/spiral.h` | Archimedean / logarithmic spiral params + constructors. |
 
 **Umbrella include policy.** `curv2d/curv2d.h` only `#include`s headers that are
 actually shipped. It currently includes `types.h`, `curve.h`, `circle.h`,
-`ellipse.h` and `trochoid.h`; `spiral.h` is added to both the tree and the
-umbrella when that family is implemented. This keeps `#include <curv2d/curv2d.h>`
+`ellipse.h`, `trochoid.h` and `spiral.h`. This keeps `#include <curv2d/curv2d.h>`
 from ever referring to a non-existent header.
 
 Internal implementation details (dispatch tables, per-curve state, numeric
@@ -289,7 +288,27 @@ Designated initialisers make construction input ergonomic and allocation-free:
 curv2d_hypotrochoid_params_t p = { .R = 5.0, .r = 3.0, .d = 2.0 };
 ```
 
-(Spiral parameter structs are reserved for a later milestone, §12.)
+Spiral parameter structs (both families carry the centre, the two shape
+parameters `a`/`b`, and the angular range `theta_min`/`theta_max` that becomes
+the suggested domain):
+
+```c
+/* curv2d/spiral.h -- rho(theta) = a + b*theta */
+typedef struct {
+    double cx, cy;              /* Centre. */
+    double a;                   /* Radius at theta = 0. */
+    double b;                   /* Radial growth per radian, must be != 0. */
+    double theta_min, theta_max;/* Suggested domain, theta_min <= theta_max. */
+} curv2d_spiral_archimedean_params_t;
+
+/* curv2d/spiral.h -- rho(theta) = a*exp(b*theta) */
+typedef struct {
+    double cx, cy;              /* Centre. */
+    double a;                   /* Scale / radius at theta = 0, must be > 0. */
+    double b;                   /* Growth rate, must be != 0. */
+    double theta_min, theta_max;/* Suggested domain, theta_min <= theta_max. */
+} curv2d_spiral_logarithmic_params_t;
+```
 
 ---
 
@@ -397,7 +416,7 @@ curv2d_status_t curv2d_epitrochoid_create (const curv2d_epitrochoid_params_t  *p
                                            curv2d_curve_t                    **out_curve);
 ```
 
-### 6.2 The four initial families
+### 6.2 Curve families
 
 #### Circle
 
@@ -457,6 +476,35 @@ curv2d_status_t curv2d_epicycloid_create (const curv2d_epitrochoid_params_t  *pa
                                           curv2d_curve_t                    **out_curve);
 ```
 
+#### Spirals (`curv2d/spiral.h`)
+
+Two open spiral families, parameterised by the polar angle `theta`:
+
+```
+Archimedean:  x(theta) = cx + (a + b*theta)   * cos(theta)
+              y(theta) = cy + (a + b*theta)   * sin(theta)
+
+Logarithmic:  x(theta) = cx + (a * exp(b*theta)) * cos(theta)
+              y(theta) = cy + (a * exp(b*theta)) * sin(theta)
+```
+
+Constraints: all parameters finite; `b != 0` (nonzero growth — use a circle for a
+constant radius); `theta_min <= theta_max`; additionally `a > 0` for the
+logarithmic spiral. Violations yield `CURV2D_ERR_DOMAIN`.
+
+Unlike the other families, spirals have no canonical parameter range, so the
+angular range is part of the parameters and becomes the `suggested_domain`.
+Spirals are open: `closure = CURV2D_CLOSURE_OPEN`. Evaluation is still valid for
+any real `theta`; for the logarithmic spiral a large `theta` can overflow `rho`
+to a non-finite value, which is surfaced as `CURV2D_ERR_NON_FINITE`.
+
+```c
+curv2d_status_t curv2d_spiral_archimedean_create(
+    const curv2d_spiral_archimedean_params_t *params, curv2d_curve_t **out_curve);
+curv2d_status_t curv2d_spiral_logarithmic_create(
+    const curv2d_spiral_logarithmic_params_t *params, curv2d_curve_t **out_curve);
+```
+
 ### 6.3 Optional per-family parameter accessors (reserved)
 
 Because parameter structs are public, a symmetric read-back is natural and useful
@@ -483,6 +531,7 @@ the convenience default reported in `curv2d_curve_info_t`; it is never enforced.
 | Ellipse | all finite `t` ∈ ℝ | `2π` | `[0, 2π]` | `CLOSED` |
 | Hypotrochoid | all finite `t` ∈ ℝ | `2π·q` iff `R/r = p/q` rational (lowest terms); otherwise none (quasi-periodic) | `[0, 2π]` | `UNKNOWN` |
 | Epitrochoid | all finite `t` ∈ ℝ | `2π·q` iff `R/r = p/q` rational (lowest terms); otherwise none (quasi-periodic) | `[0, 2π]` | `UNKNOWN` |
+| Spiral (Archimedean / logarithmic) | all finite `t` ∈ ℝ | none (not periodic) | `[theta_min, theta_max]` (from params) | `OPEN` |
 
 Notes:
 
@@ -496,6 +545,9 @@ Notes:
   region). Because v1 does not classify `double` ratios (see §7), the suggested
   domain is a single rolling revolution `[0, 2π]` and the caller chooses how many
   windings to sample.
+- For spirals `t` is the polar angle. A spiral is never periodic and never closes
+  (closure `OPEN`); its suggested domain is exactly the `[theta_min, theta_max]`
+  supplied at construction.
 
 ---
 
@@ -1008,8 +1060,18 @@ This design supports an incremental build.
    `r > 0` division-by-zero guard), and non-finite surfacing for very large `t`
    (exercising the partial-result sampling path).
 
-Spirals, transforms and bounding boxes follow in later milestones, slotting into
-the same generic interface with no public API changes.
+**Milestone 3 (implemented):**
+
+7. `spiral.h` — Archimedean and logarithmic spiral params + validated
+   constructors (`closure = OPEN`, `suggested_domain = [theta_min, theta_max]`),
+   again on the generic interface unchanged.
+8. Unit tests: reference points, the linear/exponential radius laws, Archimedean
+   equal-turn spacing, logarithmic self-similarity, parameter validation
+   (`b != 0`, `a > 0` for logarithmic, domain ordering), and overflow-to-non-finite
+   for large angles.
+
+Transforms and bounding boxes follow in later milestones, slotting into the same
+generic interface with no public API changes.
 
 ---
 
@@ -1017,9 +1079,9 @@ the same generic interface with no public API changes.
 
 This appendix is the authoritative, copy-ready summary of the public surface.
 Symbols are tagged **[M1]** (milestone 1: core, circle, ellipse, sampling),
-**[M2]** (milestone 2: trochoids), or **[reserved]** (declared/named now for
-consistency, implemented later). Reserved symbols are *not* shipped yet and may
-be refined before they land.
+**[M2]** (milestone 2: trochoids), **[M3]** (milestone 3: spirals), or
+**[reserved]** (declared/named now for consistency, implemented later). Reserved
+symbols are *not* shipped yet and may be refined before they land.
 
 ### 16.1 `curv2d/types.h`  [M1]
 
@@ -1067,8 +1129,7 @@ const char *curv2d_status_string(curv2d_status_t status);  /* [M1] */
 
 const char *curv2d_version_string(void);
 /* Umbrella header: includes ONLY the headers actually shipped.
-   Currently: types.h, curve.h, circle.h, ellipse.h, trochoid.h.
-   (spiral.h is added here once that family is implemented.) */
+   Currently: types.h, curve.h, circle.h, ellipse.h, trochoid.h, spiral.h. */
 ```
 
 ### 16.3 `curv2d/curve.h`
@@ -1175,11 +1236,24 @@ curv2d_status_t curv2d_epicycloid_create (const curv2d_epitrochoid_params_t *par
                                           curv2d_curve_t **out_curve);
 ```
 
-### 16.7 Reserved (summary)
+### 16.7 `curv2d/spiral.h`  [M3 — implemented]
+
+```c
+typedef struct { double cx, cy; double a, b; double theta_min, theta_max; }
+    curv2d_spiral_archimedean_params_t;
+typedef struct { double cx, cy; double a, b; double theta_min, theta_max; }
+    curv2d_spiral_logarithmic_params_t;
+
+curv2d_status_t curv2d_spiral_archimedean_create(
+    const curv2d_spiral_archimedean_params_t *params, curv2d_curve_t **out_curve);
+curv2d_status_t curv2d_spiral_logarithmic_create(
+    const curv2d_spiral_logarithmic_params_t *params, curv2d_curve_t **out_curve);
+```
+
+### 16.8 Reserved (summary)
 
 - `curv2d_hypocycloid_create` / `curv2d_epicycloid_create` — trochoid `d == r`
   convenience wrappers (§6.2).
-- `curv2d/spiral.h` — Archimedean / logarithmic spiral params + constructors.
 - `curv2d_affine_t`, `curv2d_curve_transformed_create`, affine builders (§12.1).
 - `curv2d_bounds_t`, `curv2d_curve_bounds_exact`, `curv2d_curve_bounds_sampled` (§12.2).
 - `curv2d_trochoid_period_rational` (§12.3).
