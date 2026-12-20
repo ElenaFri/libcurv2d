@@ -20,7 +20,29 @@
 
 curv2d_curve_t *curv2d_internal_curve_alloc(void)
 {
-    return (curv2d_curve_t *)calloc(1, sizeof(struct curv2d_curve));
+    curv2d_curve_t *curve = (curv2d_curve_t *)calloc(1, sizeof(struct curv2d_curve));
+    if (curve != NULL) {
+        /* Identity transform (calloc already zeroed the off-diagonal terms). */
+        curve->transform.m00 = 1.0;
+        curve->transform.m11 = 1.0;
+        curve->has_transform = 0;
+    }
+    return curve;
+}
+
+/* Evaluates the raw family point and applies the curve's affine transform. */
+static void curv2d_internal_eval(const curv2d_curve_t *curve,
+                                 double t, curv2d_point_t *out_point)
+{
+    curv2d_point_t raw;
+    curve->eval(curve, t, &raw);
+    if (curve->has_transform) {
+        const curv2d_affine_t *m = &curve->transform;
+        out_point->x = m->m00 * raw.x + m->m01 * raw.y + m->m02;
+        out_point->y = m->m10 * raw.x + m->m11 * raw.y + m->m12;
+    } else {
+        *out_point = raw;
+    }
 }
 
 /* ---- Introspection --------------------------------------------------------- */
@@ -66,7 +88,7 @@ curv2d_status_t curv2d_curve_evaluate(const curv2d_curve_t *curve,
         return CURV2D_ERR_NULL_POINTER;
     }
 
-    curve->eval(curve, t, &pt);
+    curv2d_internal_eval(curve, t, &pt);
 
     if (!isfinite(pt.x) || !isfinite(pt.y)) {
         return CURV2D_ERR_NON_FINITE;
@@ -214,7 +236,7 @@ curv2d_status_t curv2d_curve_sample(const curv2d_curve_t         *curve,
     for (i = 0; i < required; ++i) {
         double t = curv2d_internal_param_at(params, required, i);
         curv2d_point_t pt;
-        curve->eval(curve, t, &pt);
+        curv2d_internal_eval(curve, t, &pt);
         if (!isfinite(pt.x) || !isfinite(pt.y)) {
             *out_count = i; /* documented partial result: finite prefix length */
             return CURV2D_ERR_NON_FINITE;

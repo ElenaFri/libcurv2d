@@ -13,6 +13,7 @@ set(CURV2D_TESTS
     test_ellipse
     test_trochoid
     test_spiral
+    test_transform
     test_sampling)
 
 foreach(test_name ${CURV2D_TESTS})

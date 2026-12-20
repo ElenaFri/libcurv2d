@@ -6,7 +6,7 @@
  * relative imports resolve. Exits non-zero on failure.
  */
 import createCurv2dModule from "./curv2d_wasm.mjs";
-import { loadCurv2d } from "./curv2d.mjs";
+import { loadCurv2d, Affine } from "./curv2d.mjs";
 
 const curv2d = await loadCurv2d(createCurv2dModule);
 
@@ -53,6 +53,14 @@ const spiral = curv2d.spiralLogarithmic(0, 0, 0.5, 0.2, 0, 4 * Math.PI);
 const sp = spiral.evaluate(0);
 check(approx(sp.x, 0.5) && approx(sp.y, 0), "log spiral evaluate(0) == (0.5, 0)");
 spiral.destroy();
+
+/* Affine transform: translate a unit circle by (10, -5). */
+const base = curv2d.circle(0, 0, 1);
+const moved = base.transformed(Affine.translation(10, -5));
+const mp = moved.evaluate(0);
+check(approx(mp.x, 11) && approx(mp.y, -5), "transformed circle evaluate(0) == (11, -5)");
+base.destroy();
+moved.destroy();
 
 /* Invalid parameters surface as a creation failure (null handle -> throw). */
 let threw = false;

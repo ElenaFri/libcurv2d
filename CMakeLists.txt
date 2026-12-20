@@ -36,6 +36,7 @@ set(CURV2D_SOURCES
     src/core/curve.c
     src/core/status.c
     src/core/version.c
+    src/core/transform.c
     src/curves/circle.c
     src/curves/ellipse.c
     src/curves/trochoid.c

@@ -90,11 +90,12 @@ Public headers live under `include/curv2d/` so includes read as
 | `curv2d/ellipse.h` | `curv2d_ellipse_params_t` + ellipse constructor. |
 | `curv2d/trochoid.h` | Hypotrochoid / epitrochoid params + constructors (cycloid convenience still reserved). |
 | `curv2d/spiral.h` | Archimedean / logarithmic spiral params + constructors. |
+| `curv2d/transform.h` | `curv2d_affine_t`, affine builders, and the transformed-curve decorator. |
 
 **Umbrella include policy.** `curv2d/curv2d.h` only `#include`s headers that are
 actually shipped. It currently includes `types.h`, `curve.h`, `circle.h`,
-`ellipse.h`, `trochoid.h` and `spiral.h`. This keeps `#include <curv2d/curv2d.h>`
-from ever referring to a non-existent header.
+`ellipse.h`, `trochoid.h`, `spiral.h` and `transform.h`. This keeps
+`#include <curv2d/curv2d.h>` from ever referring to a non-existent header.
 
 Internal implementation details (dispatch tables, per-curve state, numeric
 helpers) live under `src/` and are **never** installed.
@@ -914,14 +915,14 @@ if (curv2d_curve_sample_alloc(curve, &p, &out) == CURV2D_OK) {
 
 ---
 
-## 12. Anticipated extensions
+## 12. Extensions
 
-Designed for now, not necessarily implemented in milestone 1. The opaque handle
-plus generic interface means each of these can be added **without breaking the
-public API** (new headers/constructors, appended enum values, new `curve.h`
-functions).
+The opaque handle plus generic interface means each of these can be added
+**without breaking the public API** (new headers/constructors, appended enum
+values, new functions). Affine transforms (§12.1) are implemented; bounding boxes
+and the rest remain reserved.
 
-### 12.1 Affine transformations (translation, rotation, scaling)
+### 12.1 Affine transformations (implemented, `curv2d/transform.h`)
 
 A 2D affine transform:
 
@@ -932,20 +933,26 @@ typedef struct {
 } curv2d_affine_t;
 ```
 
-Because curves are immutable, the intended model is a **decorator constructor**
-that wraps a base curve and returns a *new* immutable curve applying the
-transform after evaluation — preserving immutability and separation of concerns:
+Because curves are immutable, transforms use a **decorator constructor** that
+copies the base curve and returns a *new*, independent immutable curve applying
+the transform after evaluation (the base may be destroyed separately):
 
 ```c
-/* Reserved. */
 curv2d_status_t curv2d_curve_transformed_create(const curv2d_curve_t  *base,
                                                 const curv2d_affine_t *transform,
                                                 curv2d_curve_t       **out_curve);
 ```
 
-with helper builders (`curv2d_affine_translation`, `_rotation`, `_scaling`,
-`_multiply`). The opaque representation already allows a curve to hold an
-internal transform, so this requires no public type changes.
+with pure value builders `curv2d_affine_identity`, `curv2d_affine_translation`,
+`curv2d_affine_rotation`, `curv2d_affine_scaling`, and `curv2d_affine_multiply`
+(composition: `multiply(a, b)` applies `b` first, then `a`).
+
+**Composition semantics (resolves §14 open question).** Wrapping a curve that
+already carries a transform composes the new transform *on the outside*: the
+effective transform of `transformed_create(base, T)` is `T * base_transform`, so
+it is applied after any transform already on `base`. The transformed curve keeps
+the base's family, name, closure and suggested domain; only the sampled/evaluated
+points are transformed.
 
 ### 12.2 Bounding boxes — exact vs estimated
 
@@ -1030,8 +1037,8 @@ The build emits an ES6 module (`curv2d_wasm.mjs` + `.wasm`) via
 2. **Adaptive sampling** (`CURV2D_SAMPLE_ADAPTIVE`): error-metric definition and
    output-count determinism (which interacts with predictable buffer sizing).
 3. **Per-family parameter read-back** (§6.3): include in 1.0 or keep optional?
-4. **Transform composition semantics** (§12.1): order of application when
-   wrapping an already-transformed curve.
+
+*(Resolved: transform composition semantics — see §12.1.)*
 
 ---
 
@@ -1078,8 +1085,15 @@ This design supports an incremental build.
    Node smoke test (run in CI) and a canvas demo. See §13. No changes to the core
    public API.
 
-Transforms and bounding boxes follow in later milestones, slotting into the same
-generic interface with no public API changes.
+**Milestone 5 (implemented):**
+
+10. `transform.h` — affine transforms and the immutable transformed-curve
+    decorator (§12.1), applied centrally in evaluation/sampling. Also exposed in
+    the WASM binding. Unit tests cover the builders, translation/rotation/scaling,
+    composition order, base-independent lifetime, and validation.
+
+Bounding boxes follow in a later milestone, slotting into the same generic
+interface with no public API changes.
 
 ---
 
@@ -1087,9 +1101,11 @@ generic interface with no public API changes.
 
 This appendix is the authoritative, copy-ready summary of the public surface.
 Symbols are tagged **[M1]** (milestone 1: core, circle, ellipse, sampling),
-**[M2]** (milestone 2: trochoids), **[M3]** (milestone 3: spirals), or
-**[reserved]** (declared/named now for consistency, implemented later). Reserved
-symbols are *not* shipped yet and may be refined before they land.
+**[M2]** (milestone 2: trochoids), **[M3]** (milestone 3: spirals), **[M5]**
+(milestone 5: affine transforms; milestone 4 was the WASM binding, which adds no
+core symbols), or **[reserved]** (declared/named now for consistency, implemented
+later). Reserved symbols are *not* shipped yet and may be refined before they
+land.
 
 ### 16.1 `curv2d/types.h`  [M1]
 
@@ -1136,8 +1152,8 @@ const char *curv2d_status_string(curv2d_status_t status);  /* [M1] */
 #define CURV2D_VERSION (CURV2D_VERSION_MAJOR*10000 + CURV2D_VERSION_MINOR*100 + CURV2D_VERSION_PATCH)
 
 const char *curv2d_version_string(void);
-/* Umbrella header: includes ONLY the headers actually shipped.
-   Currently: types.h, curve.h, circle.h, ellipse.h, trochoid.h, spiral.h. */
+/* Umbrella header: includes ONLY the headers actually shipped. Currently:
+   types.h, curve.h, circle.h, ellipse.h, trochoid.h, spiral.h, transform.h. */
 ```
 
 ### 16.3 `curv2d/curve.h`
@@ -1258,11 +1274,26 @@ curv2d_status_t curv2d_spiral_logarithmic_create(
     const curv2d_spiral_logarithmic_params_t *params, curv2d_curve_t **out_curve);
 ```
 
-### 16.8 Reserved (summary)
+### 16.8 `curv2d/transform.h`  [M5 — implemented]
+
+```c
+typedef struct { double m00, m01, m02; double m10, m11, m12; } curv2d_affine_t;
+
+curv2d_affine_t curv2d_affine_identity(void);
+curv2d_affine_t curv2d_affine_translation(double tx, double ty);
+curv2d_affine_t curv2d_affine_rotation(double radians);
+curv2d_affine_t curv2d_affine_scaling(double sx, double sy);
+curv2d_affine_t curv2d_affine_multiply(curv2d_affine_t a, curv2d_affine_t b);
+
+curv2d_status_t curv2d_curve_transformed_create(const curv2d_curve_t  *base,
+                                                const curv2d_affine_t *transform,
+                                                curv2d_curve_t       **out_curve);
+```
+
+### 16.9 Reserved (summary)
 
 - `curv2d_hypocycloid_create` / `curv2d_epicycloid_create` — trochoid `d == r`
   convenience wrappers (§6.2).
-- `curv2d_affine_t`, `curv2d_curve_transformed_create`, affine builders (§12.1).
 - `curv2d_bounds_t`, `curv2d_curve_bounds_exact`, `curv2d_curve_bounds_sampled` (§12.2).
 - `curv2d_trochoid_period_rational` (§12.3).
 - Per-family `_get_params` accessors (§6.3).

@@ -46,11 +46,21 @@ Factory functions: `circle(cx,cy,r)`, `ellipse(cx,cy,a,b)`,
 `spiralLogarithmic(cx,cy,a,b,thetaMin,thetaMax)`.
 
 `Curve` methods: `evaluate(t)`, `sampleByCount(tStart,tEnd,count)`,
-`sampleByStep(tStart,tEnd,step)`, `info()`, `destroy()`.
+`sampleByStep(tStart,tEnd,step)`, `info()`, `transformed(affine)`, `destroy()`.
 
 Sampling returns a `Float64Array` of interleaved `x,y` pairs; this layout matches
 `curv2d_point_t`, so the data is read directly out of WASM memory with no
 per-point marshalling.
+
+Affine transforms are 6-element arrays `[m00,m01,m02,m10,m11,m12]`; build them with
+the exported `Affine` helpers (`identity`, `translation`, `rotation`, `scaling`,
+`multiply`) and apply with `curve.transformed(...)`, which returns a new
+independent curve:
+
+```js
+import { loadCurv2d, Affine } from "./curv2d.mjs";
+const moved = curve.transformed(Affine.translation(10, -5));
+```
 
 ## Smoke test
 

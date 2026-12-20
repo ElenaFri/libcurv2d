@@ -15,6 +15,30 @@
 
 export const SampleMode = Object.freeze({ BY_COUNT: 0, BY_STEP: 1 });
 
+/*
+ * Affine transforms are plain 6-element arrays [m00, m01, m02, m10, m11, m12],
+ * mapping (x, y) -> (m00*x + m01*y + m02, m10*x + m11*y + m12).
+ */
+export const Affine = Object.freeze({
+    identity: () => [1, 0, 0, 0, 1, 0],
+    translation: (tx, ty) => [1, 0, tx, 0, 1, ty],
+    rotation: (rad) => {
+        const c = Math.cos(rad);
+        const s = Math.sin(rad);
+        return [c, -s, 0, s, c, 0];
+    },
+    scaling: (sx, sy) => [sx, 0, 0, 0, sy, 0],
+    // multiply(a, b) applies b first, then a.
+    multiply: (a, b) => [
+        a[0] * b[0] + a[1] * b[3],
+        a[0] * b[1] + a[1] * b[4],
+        a[0] * b[2] + a[1] * b[5] + a[2],
+        a[3] * b[0] + a[4] * b[3],
+        a[3] * b[1] + a[4] * b[4],
+        a[3] * b[2] + a[4] * b[5] + a[5],
+    ],
+});
+
 export async function loadCurv2d(moduleFactory) {
     const Module = await moduleFactory();
     const cwrap = Module.cwrap;
@@ -34,6 +58,8 @@ export async function loadCurv2d(moduleFactory) {
             ["number", "number", "number", "number", "number", "number"]),
         spiralLogarithmic: cwrap("curv2d_wasm_spiral_logarithmic_create", "number",
             ["number", "number", "number", "number", "number", "number"]),
+        transformed: cwrap("curv2d_wasm_transformed_create", "number",
+            ["number", "number", "number", "number", "number", "number", "number"]),
         destroy: cwrap("curv2d_wasm_destroy", null, ["number"]),
         evaluate: cwrap("curv2d_wasm_evaluate", "number",
             ["number", "number", "number"]),
@@ -129,6 +155,16 @@ export async function loadCurv2d(moduleFactory) {
             } finally {
                 Module._free(countPtr);
             }
+        }
+
+        /**
+         * Returns a NEW independent Curve with `affine` (a 6-element array
+         * [m00,m01,m02,m10,m11,m12], e.g. from Affine.*) applied on top of this
+         * curve. This curve is left unchanged.
+         */
+        transformed(affine) {
+            return new Curve(fn.transformed(this._ptr,
+                affine[0], affine[1], affine[2], affine[3], affine[4], affine[5]));
         }
 
         /** Releases the underlying curve. Safe to call more than once. */

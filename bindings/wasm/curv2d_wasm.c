@@ -112,6 +112,25 @@ curv2d_curve_t *curv2d_wasm_spiral_logarithmic_create(double cx, double cy,
     return curve;
 }
 
+/* Creates a new curve applying the affine transform [m00..m12] to `base`.
+ * Returns the new handle (or NULL on failure). */
+EMSCRIPTEN_KEEPALIVE
+curv2d_curve_t *curv2d_wasm_transformed_create(const curv2d_curve_t *base,
+                                               double m00, double m01, double m02,
+                                               double m10, double m11, double m12)
+{
+    curv2d_affine_t m;
+    curv2d_curve_t *curve = NULL;
+    m.m00 = m00;
+    m.m01 = m01;
+    m.m02 = m02;
+    m.m10 = m10;
+    m.m11 = m11;
+    m.m12 = m12;
+    curv2d_curve_transformed_create(base, &m, &curve);
+    return curve;
+}
+
 EMSCRIPTEN_KEEPALIVE
 void curv2d_wasm_destroy(curv2d_curve_t *curve)
 {

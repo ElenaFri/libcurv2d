@@ -13,6 +13,7 @@
 #include <curv2d/ellipse.h>
 #include <curv2d/trochoid.h>
 #include <curv2d/spiral.h>
+#include <curv2d/transform.h>
 
 /* High-precision pi; M_PI is not part of ISO C, so we define our own. */
 #define CURV2D_PI     3.14159265358979323846264338327950288
@@ -35,6 +36,8 @@ struct curv2d_curve {
     curv2d_interval_t   suggested_domain;
     curv2d_closure_t    closure;
     curv2d_eval_fn      eval;
+    curv2d_affine_t     transform;  /* applied after eval; identity by default */
+    int                 has_transform; /* nonzero when transform is not identity */
     union {
         curv2d_circle_params_t             circle;
         curv2d_ellipse_params_t            ellipse;

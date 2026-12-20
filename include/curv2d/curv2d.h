@@ -6,7 +6,7 @@
  *
  * NOTE: this header includes ONLY the family headers that actually exist in the
  * current milestone. It currently ships circle, ellipse, the trochoids and the
- * spirals.
+ * spirals, plus affine transforms.
  */
 #ifndef CURV2D_CURV2D_H
 #define CURV2D_CURV2D_H
@@ -25,6 +25,7 @@
 #include <curv2d/ellipse.h>
 #include <curv2d/trochoid.h>
 #include <curv2d/spiral.h>
+#include <curv2d/transform.h>
 
 #ifdef __cplusplus
 extern "C" {
