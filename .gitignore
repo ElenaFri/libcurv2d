@@ -3,6 +3,9 @@
 /build-*/
 cmake-build-*/
 
+# Emscripten local cache (used for sandboxed/local wasm builds)
+/.emcache/
+
 # Prerequisites
 *.d
 

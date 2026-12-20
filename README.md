@@ -16,8 +16,8 @@ spirals). It is a pure math engine with no graphical dependencies.
 **Status:** core types, error handling, the generic opaque curve interface,
 the **circle**, **ellipse**, **hypotrochoid**, **epitrochoid**, and
 **Archimedean / logarithmic spiral** families, fixed-count/fixed-step sampling,
-and a CTest suite. Geometric transforms, bounding boxes and the WebAssembly
-binding come later.
+a CTest suite, and a **WebAssembly binding**. Geometric transforms and bounding
+boxes come later.
 
 ## Dependencies
 
@@ -54,10 +54,12 @@ Build options (all `ON` except the last): `CURV2D_BUILD_STATIC`,
 `CURV2D_BUILD_SHARED`, `CURV2D_BUILD_TESTS`, `CURV2D_BUILD_EXAMPLES`,
 `CURV2D_ENABLE_WARNINGS`, and `CURV2D_WARNINGS_AS_ERRORS` (`OFF`).
 
-WebAssembly (core only; JS binding is a later milestone):
+WebAssembly: an Emscripten build produces a WASM module plus a JavaScript
+binding (see [`bindings/wasm/`](bindings/wasm/README.md)):
 
 ```sh
 emcmake cmake -S . -B build-wasm && cmake --build build-wasm
+node build-wasm/bindings/wasm/test_smoke.mjs
 ```
 
 ## Usage

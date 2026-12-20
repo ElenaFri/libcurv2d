@@ -1003,20 +1003,22 @@ symbol changes.
 
 ---
 
-## 13. WebAssembly binding (influence on core API)
+## 13. WebAssembly binding (implemented)
 
 The core stays free of any Emscripten/browser dependency. The binding
-(`bindings/wasm/`) is a thin shim over the public C API whose only job is to
-minimise JS ↔ WASM crossings:
+(`bindings/wasm/`, built only under Emscripten) is a thin shim over the public C
+API whose only job is to minimise JS ↔ WASM crossings:
 
 - `curv2d_point_t` is layout-compatible with `Float64Array` pairs, so a sampled
-  buffer is exposed to JS as a zero-copy typed-array view over WASM linear
-  memory.
-- The binding favours "sample into a persistent WASM-side buffer, return
-  pointer + count" — exactly what the caller-provided-buffer sampling mode
-  (§8.4) enables.
+  buffer is read directly out of WASM linear memory with no per-point marshalling.
+- The shim (`curv2d_wasm.c`) returns handles directly, and samples into a buffer
+  (either caller-provided via `curv2d_wasm_sample_into`, the allocation-free
+  animation path, or library-allocated via `curv2d_wasm_sample_alloc`).
+- A small ES-module wrapper (`curv2d.mjs`, `loadCurv2d` + a `Curve` class) gives
+  JavaScript an ergonomic API; a Node smoke test runs in CI.
 
-No WASM concern leaks into `include/curv2d/`.
+The build emits an ES6 module (`curv2d_wasm.mjs` + `.wasm`) via
+`-sMODULARIZE -sEXPORT_ES6`. No WASM concern leaks into `include/curv2d/`.
 
 ---
 
@@ -1069,6 +1071,12 @@ This design supports an incremental build.
    equal-turn spacing, logarithmic self-similarity, parameter validation
    (`b != 0`, `a > 0` for logarithmic, domain ordering), and overflow-to-non-finite
    for large angles.
+
+**Milestone 4 (implemented):**
+
+9. WebAssembly binding (`bindings/wasm/`): the C shim, the ES-module wrapper, a
+   Node smoke test (run in CI) and a canvas demo. See §13. No changes to the core
+   public API.
 
 Transforms and bounding boxes follow in later milestones, slotting into the same
 generic interface with no public API changes.

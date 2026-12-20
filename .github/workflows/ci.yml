@@ -119,7 +119,10 @@ jobs:
       - name: Set up Emscripten
         uses: emscripten-core/setup-emsdk@6ab9eb1bda2574c4ddb79809fc9247783eaf9021 # v14
 
-      - name: Configure & build (wasm)
+      - name: Configure & build (wasm module + binding)
         run: |
           emcmake cmake -S . -B build-wasm -G Ninja
           cmake --build build-wasm
+
+      - name: Smoke-test the binding under Node
+        run: node build-wasm/bindings/wasm/test_smoke.mjs

@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<!--
+  libcurv2d WebAssembly demo.
+
+  Build the module first (see bindings/wasm/README.md), then serve this folder
+  over HTTP from the build output directory, e.g.:
+
+      cmake --build build-wasm
+      cp bindings/wasm/demo.html build-wasm/bindings/wasm/
+      ( cd build-wasm/bindings/wasm && python3 -m http.server )
+
+  then open http://localhost:8000/demo.html
+-->
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>libcurv2d - WebAssembly demo</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 2rem; }
+    canvas { border: 1px solid #ccc; background: #fff; }
+    .row { margin: 0.5rem 0; }
+  </style>
+</head>
+<body>
+  <h1>libcurv2d <small id="version"></small></h1>
+  <p>A hypotrochoid sampled by the WebAssembly build and drawn on a canvas.</p>
+  <div class="row">
+    <label for="R">R</label> <input id="R" type="number" value="5" step="1" />
+    <label for="r">r</label> <input id="r" type="number" value="3" step="1" />
+    <label for="d">d</label> <input id="d" type="number" value="5" step="1" />
+    <label for="turns">turns</label>
+    <input id="turns" type="number" value="3" step="1" min="1" />
+    <button id="draw">Draw</button>
+  </div>
+  <canvas id="canvas" width="640" height="640"></canvas>
+
+  <script type="module">
+    import createCurv2dModule from "./curv2d_wasm.mjs";
+    import { loadCurv2d } from "./curv2d.mjs";
+
+    const curv2d = await loadCurv2d(createCurv2dModule);
+    document.getElementById("version").textContent = "v" + curv2d.version();
+
+    const canvas = document.getElementById("canvas");
+    const ctx = canvas.getContext("2d");
+
+    function draw() {
+      const R = +document.getElementById("R").value;
+      const r = +document.getElementById("r").value;
+      const d = +document.getElementById("d").value;
+      const turns = Math.max(1, +document.getElementById("turns").value);
+
+      const curve = curv2d.hypotrochoid(R, r, d);
+      try {
+        const pts = curve.sampleByCount(0, turns * 2 * Math.PI, 4000);
+
+        // Fit the points to the canvas.
+        let maxAbs = 1e-9;
+        for (const v of pts) maxAbs = Math.max(maxAbs, Math.abs(v));
+        const s = (Math.min(canvas.width, canvas.height) * 0.45) / maxAbs;
+        const cx = canvas.width / 2, cy = canvas.height / 2;
+
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.beginPath();
+        for (let i = 0; i < pts.length; i += 2) {
+          const x = cx + pts[i] * s;
+          const y = cy - pts[i + 1] * s;
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        ctx.strokeStyle = "#2a6";
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+      } finally {
+        curve.destroy();
+      }
+    }
+
+    document.getElementById("draw").addEventListener("click", draw);
+    draw();
+  </script>
+</body>
+</html>

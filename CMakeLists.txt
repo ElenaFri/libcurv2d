@@ -23,10 +23,12 @@ option(CURV2D_ENABLE_WARNINGS "Enable a strict warning set"  ON)
 option(CURV2D_WARNINGS_AS_ERRORS "Treat warnings as errors"  OFF)
 option(CURV2D_ENABLE_COVERAGE "Build with code coverage instrumentation" OFF)
 
-# Emscripten cannot run host test executables via plain CTest.
+# Under Emscripten we build a WebAssembly module (bindings/wasm) rather than a
+# native shared object, and host test/example executables are not run via CTest.
 if(EMSCRIPTEN)
     set(CURV2D_BUILD_TESTS OFF)
     set(CURV2D_BUILD_EXAMPLES OFF)
+    set(CURV2D_BUILD_SHARED OFF)
 endif()
 
 # ---- Sources ---------------------------------------------------------------
@@ -128,6 +130,11 @@ endif()
 # ---- Examples --------------------------------------------------------------
 if(CURV2D_BUILD_EXAMPLES)
     add_subdirectory(examples)
+endif()
+
+# ---- WebAssembly binding ---------------------------------------------------
+if(EMSCRIPTEN)
+    add_subdirectory(bindings/wasm)
 endif()
 
 # ---- Install ---------------------------------------------------------------
