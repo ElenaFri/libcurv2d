@@ -12,6 +12,12 @@ The project aims to provide a reusable mathematical foundation for applications 
 - Remain lightweight, portable and dependency-free.
 - Support both native and WebAssembly builds.
 
+## Documentation
+
+- [`docs/API_DESIGN.md`](docs/API_DESIGN.md) — proposed public C API: types, error
+  handling, the generic curve interface, memory ownership and the sampling model.
+  This document is reviewed and agreed upon before the API is frozen in code.
+
 ## Building
 
 *Build instructions will be added as the project develops.*
