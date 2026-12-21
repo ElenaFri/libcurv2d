@@ -64,6 +64,9 @@ export async function loadCurv2d(moduleFactory) {
         evaluate: cwrap("curv2d_wasm_evaluate", "number",
             ["number", "number", "number"]),
         getInfo: cwrap("curv2d_wasm_get_info", "number", ["number", "number"]),
+        boundsExact: cwrap("curv2d_wasm_bounds_exact", "number", ["number", "number"]),
+        boundsSampled: cwrap("curv2d_wasm_bounds_sampled", "number",
+            ["number", "number", "number", "number", "number", "number", "number"]),
         sampleCount: cwrap("curv2d_wasm_sample_count", "number",
             ["number", "number", "number", "number", "number", "number"]),
         sampleInto: cwrap("curv2d_wasm_sample_into", "number",
@@ -75,6 +78,16 @@ export async function loadCurv2d(moduleFactory) {
 
     function fail(prefix, status) {
         return new Error(`${prefix}: ${fn.statusString(status)} (status ${status})`);
+    }
+
+    function readBounds(ptr) {
+        const base = ptr / DBL;
+        return {
+            minX: Module.HEAPF64[base],
+            minY: Module.HEAPF64[base + 1],
+            maxX: Module.HEAPF64[base + 2],
+            maxY: Module.HEAPF64[base + 3],
+        };
     }
 
     class Curve {
@@ -154,6 +167,42 @@ export async function loadCurv2d(moduleFactory) {
                 }
             } finally {
                 Module._free(countPtr);
+            }
+        }
+
+        /** Exact AABB { minX, minY, maxX, maxY }, or null if the family has no
+         *  closed form (use boundsSampledBy*). */
+        boundsExact() {
+            const scratch = Module._malloc(4 * DBL);
+            try {
+                const st = fn.boundsExact(this._ptr, scratch);
+                if (st === 9 /* CURV2D_ERR_UNSUPPORTED */) return null;
+                if (st !== 0) throw fail("boundsExact", st);
+                return readBounds(scratch);
+            } finally {
+                Module._free(scratch);
+            }
+        }
+
+        /** Estimated AABB from N samples over [tStart, tEnd]. */
+        boundsSampledByCount(tStart, tEnd, count) {
+            return this._boundsSampled(SampleMode.BY_COUNT, tStart, tEnd, count, 0);
+        }
+
+        /** Estimated AABB from fixed-step samples over [tStart, tEnd]. */
+        boundsSampledByStep(tStart, tEnd, step) {
+            return this._boundsSampled(SampleMode.BY_STEP, tStart, tEnd, 0, step);
+        }
+
+        _boundsSampled(mode, tStart, tEnd, count, step) {
+            const scratch = Module._malloc(4 * DBL);
+            try {
+                const st = fn.boundsSampled(this._ptr, mode, tStart, tEnd,
+                    count, step, scratch);
+                if (st !== 0) throw fail("boundsSampled", st);
+                return readBounds(scratch);
+            } finally {
+                Module._free(scratch);
             }
         }
 

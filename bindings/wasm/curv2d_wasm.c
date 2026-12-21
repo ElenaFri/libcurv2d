@@ -238,6 +238,46 @@ void curv2d_wasm_free_points(curv2d_point_t *points)
     curv2d_point_buffer_free(&buffer);
 }
 
+/* ---- Bounding boxes ---------------------------------------------------- */
+
+/* Writes [min.x, min.y, max.x, max.y] into out4. Returns status. */
+EMSCRIPTEN_KEEPALIVE
+int curv2d_wasm_bounds_exact(const curv2d_curve_t *curve, double *out4)
+{
+    curv2d_bounds_t b;
+    curv2d_status_t status = curv2d_curve_bounds_exact(curve, &b);
+    if (status == CURV2D_OK) {
+        out4[0] = b.min.x;
+        out4[1] = b.min.y;
+        out4[2] = b.max.x;
+        out4[3] = b.max.y;
+    }
+    return (int)status;
+}
+
+EMSCRIPTEN_KEEPALIVE
+int curv2d_wasm_bounds_sampled(const curv2d_curve_t *curve, int mode,
+                               double t_start, double t_end, size_t count,
+                               double step, double *out4)
+{
+    curv2d_sample_params_t sp;
+    curv2d_bounds_t b;
+    curv2d_status_t status;
+    sp.mode = (curv2d_sample_mode_t)mode;
+    sp.t_start = t_start;
+    sp.t_end = t_end;
+    sp.count = count;
+    sp.step = step;
+    status = curv2d_curve_bounds_sampled(curve, &sp, &b);
+    if (status == CURV2D_OK) {
+        out4[0] = b.min.x;
+        out4[1] = b.min.y;
+        out4[2] = b.max.x;
+        out4[3] = b.max.y;
+    }
+    return (int)status;
+}
+
 /* ---- Misc -------------------------------------------------------------- */
 
 EMSCRIPTEN_KEEPALIVE

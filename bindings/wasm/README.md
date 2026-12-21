@@ -46,7 +46,9 @@ Factory functions: `circle(cx,cy,r)`, `ellipse(cx,cy,a,b)`,
 `spiralLogarithmic(cx,cy,a,b,thetaMin,thetaMax)`.
 
 `Curve` methods: `evaluate(t)`, `sampleByCount(tStart,tEnd,count)`,
-`sampleByStep(tStart,tEnd,step)`, `info()`, `transformed(affine)`, `destroy()`.
+`sampleByStep(tStart,tEnd,step)`, `info()`, `boundsExact()` (returns
+`{minX,minY,maxX,maxY}` or `null` if unsupported), `boundsSampledByCount(...)`,
+`boundsSampledByStep(...)`, `transformed(affine)`, `destroy()`.
 
 Sampling returns a `Float64Array` of interleaved `x,y` pairs; this layout matches
 `curv2d_point_t`, so the data is read directly out of WASM memory with no

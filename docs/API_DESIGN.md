@@ -91,10 +91,11 @@ Public headers live under `include/curv2d/` so includes read as
 | `curv2d/trochoid.h` | Hypotrochoid / epitrochoid params + constructors (cycloid convenience still reserved). |
 | `curv2d/spiral.h` | Archimedean / logarithmic spiral params + constructors. |
 | `curv2d/transform.h` | `curv2d_affine_t`, affine builders, and the transformed-curve decorator. |
+| `curv2d/bounds.h` | `curv2d_bounds_t` and exact / sampled bounding-box functions. |
 
 **Umbrella include policy.** `curv2d/curv2d.h` only `#include`s headers that are
 actually shipped. It currently includes `types.h`, `curve.h`, `circle.h`,
-`ellipse.h`, `trochoid.h`, `spiral.h` and `transform.h`. This keeps
+`ellipse.h`, `trochoid.h`, `spiral.h`, `transform.h` and `bounds.h`. This keeps
 `#include <curv2d/curv2d.h>` from ever referring to a non-existent header.
 
 Internal implementation details (dispatch tables, per-curve state, numeric
@@ -954,7 +955,7 @@ it is applied after any transform already on `base`. The transformed curve keeps
 the base's family, name, closure and suggested domain; only the sampled/evaluated
 points are transformed.
 
-### 12.2 Bounding boxes — exact vs estimated
+### 12.2 Bounding boxes — exact vs estimated (implemented, `curv2d/bounds.h`)
 
 ```c
 typedef struct {
@@ -963,31 +964,39 @@ typedef struct {
 } curv2d_bounds_t;
 ```
 
-The two kinds of bound are offered as **separate, clearly named** functions so
-callers always know which they are getting (goal #8):
+The two kinds of bound are **separate, clearly named** functions so callers
+always know which they are getting (goal #8). Bounds are reported in output
+space, i.e. after any affine transform on the curve has been applied.
 
 ```c
-/* Exact analytic axis-aligned bounds. Returns CURV2D_ERR_UNSUPPORTED for
-   families without a closed-form AABB over the requested interval. Reserved. */
+/* Exact analytic AABB. Returns CURV2D_ERR_UNSUPPORTED for families without a
+   closed-form AABB. */
 curv2d_status_t curv2d_curve_bounds_exact(const curv2d_curve_t *curve,
                                           curv2d_bounds_t      *out_bounds);
 
-/* Numerical estimate obtained by sampling. Accuracy grows with sample count.
-   Reserved. */
+/* Numerical estimate obtained by sampling (same conventions as
+   curv2d_curve_sample). Accuracy grows with the sample count. */
 curv2d_status_t curv2d_curve_bounds_sampled(const curv2d_curve_t         *curve,
                                             const curv2d_sample_params_t *params,
                                             curv2d_bounds_t              *out_bounds);
 ```
 
-Known exact results (to be used by `_bounds_exact`):
+`_bounds_exact` is dispatched through a per-family function pointer (NULL ⇒
+`UNSUPPORTED`), keeping the core family-agnostic. Implemented, **transform-aware**,
+exact results:
 
-- **Circle:** `[cx-r, cx+r] × [cy-r, cy+r]`.
-- **Ellipse:** `[cx-a, cx+a] × [cy-b, cy+b]`.
-- **Trochoids:** the curve lies within a bounding **circle** of radius
-  `|R-r| + d` (hypotrochoid) or `(R+r) + d` (epitrochoid) about the origin —
-  an exact envelope bound. A tight axis-aligned box generally requires solving
-  for extrema (exact only for closed, rational-ratio cases) and otherwise falls
-  to `_bounds_sampled`.
+- **Circle:** with affine `m`, centre maps to `X0 = m00·cx + m01·cy + m02`,
+  `Y0 = m10·cx + m11·cy + m12`; half-extents `r·√(m00²+m01²)` and `r·√(m10²+m11²)`.
+  (Identity transform reduces to `[cx±r] × [cy±r]`.)
+- **Ellipse:** same `X0`, `Y0`; half-extents `√((m00·a)²+(m01·b)²)` and
+  `√((m10·a)²+(m11·b)²)`.
+- **Trochoids / spirals:** no closed-form AABB → `UNSUPPORTED`; use
+  `_bounds_sampled`. (A trochoid still lies within an exact bounding *circle* of
+  radius `|R∓r| + d`, but that is not an axis-aligned box.)
+
+`_bounds_sampled` is generic: it drives the same internal count/parameter/eval
+helpers as the sampler (so the transform is applied) and returns
+`CURV2D_ERR_NON_FINITE` if any sampled point is non-finite.
 
 ### 12.3 Period / closure detection (explicit inputs)
 
@@ -1092,8 +1101,15 @@ This design supports an incremental build.
     the WASM binding. Unit tests cover the builders, translation/rotation/scaling,
     composition order, base-independent lifetime, and validation.
 
-Bounding boxes follow in a later milestone, slotting into the same generic
-interface with no public API changes.
+**Milestone 6 (implemented):**
+
+11. `bounds.h` — exact (transform-aware, per-family dispatch) and sampled
+    (generic) bounding boxes (§12.2), also exposed in the WASM binding. Unit tests
+    cover circle/ellipse exact bounds, exact-vs-sampled agreement (including a
+    scaled+rotated circle), the `UNSUPPORTED` path for trochoids, and validation.
+
+Further families and helpers slot into the same generic interface with no public
+API changes.
 
 ---
 
@@ -1101,11 +1117,10 @@ interface with no public API changes.
 
 This appendix is the authoritative, copy-ready summary of the public surface.
 Symbols are tagged **[M1]** (milestone 1: core, circle, ellipse, sampling),
-**[M2]** (milestone 2: trochoids), **[M3]** (milestone 3: spirals), **[M5]**
-(milestone 5: affine transforms; milestone 4 was the WASM binding, which adds no
-core symbols), or **[reserved]** (declared/named now for consistency, implemented
-later). Reserved symbols are *not* shipped yet and may be refined before they
-land.
+**[M2]** (trochoids), **[M3]** (spirals), **[M5]** (affine transforms), **[M6]**
+(bounding boxes) — milestone 4 was the WASM binding, which adds no core symbols
+— or **[reserved]** (declared/named now for consistency, implemented later).
+Reserved symbols are *not* shipped yet and may be refined before they land.
 
 ### 16.1 `curv2d/types.h`  [M1]
 
@@ -1153,7 +1168,8 @@ const char *curv2d_status_string(curv2d_status_t status);  /* [M1] */
 
 const char *curv2d_version_string(void);
 /* Umbrella header: includes ONLY the headers actually shipped. Currently:
-   types.h, curve.h, circle.h, ellipse.h, trochoid.h, spiral.h, transform.h. */
+   types.h, curve.h, circle.h, ellipse.h, trochoid.h, spiral.h, transform.h,
+   bounds.h. */
 ```
 
 ### 16.3 `curv2d/curve.h`
@@ -1290,11 +1306,22 @@ curv2d_status_t curv2d_curve_transformed_create(const curv2d_curve_t  *base,
                                                 curv2d_curve_t       **out_curve);
 ```
 
-### 16.9 Reserved (summary)
+### 16.9 `curv2d/bounds.h`  [M6 — implemented]
+
+```c
+typedef struct { curv2d_point_t min; curv2d_point_t max; } curv2d_bounds_t;
+
+curv2d_status_t curv2d_curve_bounds_exact(const curv2d_curve_t *curve,
+                                          curv2d_bounds_t      *out_bounds);
+curv2d_status_t curv2d_curve_bounds_sampled(const curv2d_curve_t         *curve,
+                                            const curv2d_sample_params_t *params,
+                                            curv2d_bounds_t              *out_bounds);
+```
+
+### 16.10 Reserved (summary)
 
 - `curv2d_hypocycloid_create` / `curv2d_epicycloid_create` — trochoid `d == r`
   convenience wrappers (§6.2).
-- `curv2d_bounds_t`, `curv2d_curve_bounds_exact`, `curv2d_curve_bounds_sampled` (§12.2).
 - `curv2d_trochoid_period_rational` (§12.3).
 - Per-family `_get_params` accessors (§6.3).
 - `CURV2D_SAMPLE_ADAPTIVE` sampling mode.

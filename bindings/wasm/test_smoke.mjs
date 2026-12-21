@@ -54,6 +54,19 @@ const sp = spiral.evaluate(0);
 check(approx(sp.x, 0.5) && approx(sp.y, 0), "log spiral evaluate(0) == (0.5, 0)");
 spiral.destroy();
 
+/* Bounding boxes: exact for a circle, unsupported (null) for a trochoid. */
+const bc = curv2d.circle(0, 0, 2);
+const be = bc.boundsExact();
+check(be !== null && approx(be.minX, -2) && approx(be.maxX, 2)
+    && approx(be.minY, -2) && approx(be.maxY, 2), "circle boundsExact");
+const bs = bc.boundsSampledByCount(0, 2 * Math.PI, 2000);
+check(approx(bs.maxX, 2, 1e-5), "circle boundsSampled maxX ~ 2");
+bc.destroy();
+
+const btr = curv2d.hypotrochoid(5, 3, 2);
+check(btr.boundsExact() === null, "hypotrochoid boundsExact unsupported -> null");
+btr.destroy();
+
 /* Affine transform: translate a unit circle by (10, -5). */
 const base = curv2d.circle(0, 0, 1);
 const moved = base.transformed(Affine.translation(10, -5));

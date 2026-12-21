@@ -19,6 +19,30 @@ static void curv2d_ellipse_eval(const curv2d_curve_t *curve,
     out_point->y = p->cy + p->b * sin(t);
 }
 
+/* Exact AABB of an ellipse under the curve's affine transform.
+ * A transformed ellipse point is
+ *   X0 + m00*a*cos + m01*b*sin,  Y0 + m10*a*cos + m11*b*sin
+ * whose extents are sqrt((m00*a)^2+(m01*b)^2) and sqrt((m10*a)^2+(m11*b)^2). */
+static curv2d_status_t curv2d_ellipse_bounds_exact(const curv2d_curve_t *curve,
+                                                   curv2d_bounds_t      *out_bounds)
+{
+    const curv2d_ellipse_params_t *p = &curve->params.ellipse;
+    const curv2d_affine_t *m = &curve->transform;
+    const double x0 = m->m00 * p->cx + m->m01 * p->cy + m->m02;
+    const double y0 = m->m10 * p->cx + m->m11 * p->cy + m->m12;
+    const double hx = sqrt(m->m00 * p->a * m->m00 * p->a + m->m01 * p->b * m->m01 * p->b);
+    const double hy = sqrt(m->m10 * p->a * m->m10 * p->a + m->m11 * p->b * m->m11 * p->b);
+
+    if (!isfinite(x0) || !isfinite(y0) || !isfinite(hx) || !isfinite(hy)) {
+        return CURV2D_ERR_NON_FINITE;
+    }
+    out_bounds->min.x = x0 - hx;
+    out_bounds->max.x = x0 + hx;
+    out_bounds->min.y = y0 - hy;
+    out_bounds->max.y = y0 + hy;
+    return CURV2D_OK;
+}
+
 curv2d_status_t curv2d_ellipse_create(const curv2d_ellipse_params_t *params,
                                       curv2d_curve_t               **out_curve)
 {
@@ -48,6 +72,7 @@ curv2d_status_t curv2d_ellipse_create(const curv2d_ellipse_params_t *params,
     curve->suggested_domain.t_max = CURV2D_TWO_PI;
     curve->closure = CURV2D_CLOSURE_CLOSED;
     curve->eval = curv2d_ellipse_eval;
+    curve->bounds_exact = curv2d_ellipse_bounds_exact;
     curve->params.ellipse = *params;
 
     *out_curve = curve;

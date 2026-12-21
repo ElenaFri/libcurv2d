@@ -31,8 +31,8 @@ curv2d_curve_t *curv2d_internal_curve_alloc(void)
 }
 
 /* Evaluates the raw family point and applies the curve's affine transform. */
-static void curv2d_internal_eval(const curv2d_curve_t *curve,
-                                 double t, curv2d_point_t *out_point)
+void curv2d_internal_eval(const curv2d_curve_t *curve,
+                          double t, curv2d_point_t *out_point)
 {
     curv2d_point_t raw;
     curve->eval(curve, t, &raw);
@@ -117,9 +117,9 @@ static double curv2d_internal_max_count_d(void)
     return (size_max_d < two_pow_53) ? size_max_d : two_pow_53;
 }
 
-/* Shared count computation and validation used by curv2d_sample_count and both
- * samplers, guaranteeing they never disagree. */
-static curv2d_status_t curv2d_internal_compute_count(
+/* Shared count computation and validation used by curv2d_sample_count, both
+ * samplers and the bounding-box code, guaranteeing they never disagree. */
+curv2d_status_t curv2d_internal_compute_count(
     const curv2d_sample_params_t *params, size_t *out_count)
 {
     if (params == NULL || out_count == NULL) {
@@ -177,8 +177,8 @@ static curv2d_status_t curv2d_internal_compute_count(
 }
 
 /* Computes the parameter value for sample index i (0 <= i < count). */
-static double curv2d_internal_param_at(const curv2d_sample_params_t *params,
-                                       size_t count, size_t i)
+double curv2d_internal_param_at(const curv2d_sample_params_t *params,
+                                size_t count, size_t i)
 {
     if (params->mode == CURV2D_SAMPLE_BY_COUNT) {
         if (count <= 1 || i == 0) {

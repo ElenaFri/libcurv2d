@@ -16,8 +16,8 @@ spirals). It is a pure math engine with no graphical dependencies.
 **Status:** core types, error handling, the generic opaque curve interface,
 the **circle**, **ellipse**, **hypotrochoid**, **epitrochoid**, and
 **Archimedean / logarithmic spiral** families, fixed-count/fixed-step sampling,
-**affine transforms**, a CTest suite, and a **WebAssembly binding**. Bounding
-boxes come later.
+**affine transforms**, **bounding boxes** (exact + sampled), a CTest suite, and
+a **WebAssembly binding**.
 
 ## Dependencies
 
