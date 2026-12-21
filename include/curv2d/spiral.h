@@ -69,6 +69,14 @@ curv2d_status_t curv2d_spiral_logarithmic_create(
     const curv2d_spiral_logarithmic_params_t *params,
     curv2d_curve_t                          **out_curve);
 
+/* Read back a spiral curve's parameters (the base shape, not any affine
+ * transform). Returns CURV2D_OK, CURV2D_ERR_NULL_POINTER, or
+ * CURV2D_ERR_TYPE_MISMATCH if the curve is not a spiral of that kind. */
+curv2d_status_t curv2d_spiral_archimedean_get_params(
+    const curv2d_curve_t *curve, curv2d_spiral_archimedean_params_t *out_params);
+curv2d_status_t curv2d_spiral_logarithmic_get_params(
+    const curv2d_curve_t *curve, curv2d_spiral_logarithmic_params_t *out_params);
+
 #ifdef __cplusplus
 } /* extern "C" */
 #endif

@@ -247,6 +247,110 @@ static void test_large_parameter_nonfinite(void)
     curv2d_curve_destroy(c);
 }
 
+/* --- Cycloids (trochoid d == r special case) ----------------------------- */
+
+static void test_cycloids(void)
+{
+    curv2d_hypocycloid_params_t hp = { 4.0, 1.0 }; /* astroid-like */
+    curv2d_epicycloid_params_t ep = { 3.0, 1.0 };
+    curv2d_curve_t *hc = NULL;
+    curv2d_curve_t *ec = NULL;
+    curv2d_curve_info_t info;
+    curv2d_point_t pt;
+    curv2d_hypotrochoid_params_t hget;
+    curv2d_epitrochoid_params_t eget;
+
+    /* Hypocycloid: reports type HYPOTROCHOID, name "hypocycloid", d == r. */
+    CHECK(curv2d_hypocycloid_create(&hp, &hc) == CURV2D_OK);
+    CHECK(curv2d_curve_get_info(hc, &info) == CURV2D_OK);
+    CHECK(info.type == CURV2D_CURVE_HYPOTROCHOID);
+    CHECK(strcmp(info.name, "hypocycloid") == 0);
+    /* It must match the equivalent hypotrochoid with d = r exactly. */
+    {
+        curv2d_hypotrochoid_params_t tp = { 4.0, 1.0, 1.0 };
+        curv2d_curve_t *equiv = NULL;
+        curv2d_point_t a, b;
+        int i;
+        CHECK(curv2d_hypotrochoid_create(&tp, &equiv) == CURV2D_OK);
+        for (i = 0; i < 100; ++i) {
+            double t = (double)i * 0.1;
+            CHECK(curv2d_curve_evaluate(hc, t, &a) == CURV2D_OK);
+            CHECK(curv2d_curve_evaluate(equiv, t, &b) == CURV2D_OK);
+            CHECK_APPROX(a.x, b.x, 1e-12);
+            CHECK_APPROX(a.y, b.y, 1e-12);
+        }
+        curv2d_curve_destroy(equiv);
+    }
+    /* get_params on the hypocycloid yields d == r. */
+    CHECK(curv2d_hypotrochoid_get_params(hc, &hget) == CURV2D_OK);
+    CHECK_APPROX(hget.R, 4.0, 0.0);
+    CHECK_APPROX(hget.r, 1.0, 0.0);
+    CHECK_APPROX(hget.d, 1.0, 0.0);
+
+    /* Epicycloid: type EPITROCHOID, name "epicycloid". t = 0 -> ((R+r)-d, 0). */
+    CHECK(curv2d_epicycloid_create(&ep, &ec) == CURV2D_OK);
+    CHECK(curv2d_curve_get_info(ec, &info) == CURV2D_OK);
+    CHECK(info.type == CURV2D_CURVE_EPITROCHOID);
+    CHECK(strcmp(info.name, "epicycloid") == 0);
+    CHECK(curv2d_curve_evaluate(ec, 0.0, &pt) == CURV2D_OK);
+    CHECK_APPROX(pt.x, (3.0 + 1.0) - 1.0, 1e-12); /* (R+r)-d = 3 */
+    CHECK_APPROX(pt.y, 0.0, 1e-12);
+    CHECK(curv2d_epitrochoid_get_params(ec, &eget) == CURV2D_OK);
+    CHECK_APPROX(eget.d, 1.0, 0.0);
+
+    /* Invalid / NULL. */
+    {
+        curv2d_hypocycloid_params_t bad = { 0.0, 1.0 };
+        curv2d_curve_t *out = NULL;
+        CHECK(curv2d_hypocycloid_create(&bad, &out) == CURV2D_ERR_DOMAIN);
+        CHECK(out == NULL);
+        CHECK(curv2d_hypocycloid_create(NULL, &out) == CURV2D_ERR_NULL_POINTER);
+        CHECK(curv2d_epicycloid_create(NULL, &out) == CURV2D_ERR_NULL_POINTER);
+    }
+
+    curv2d_curve_destroy(hc);
+    curv2d_curve_destroy(ec);
+}
+
+static void test_get_params_mismatch(void)
+{
+    curv2d_epitrochoid_params_t ep = { 5.0, 3.0, 2.0 };
+    curv2d_curve_t *c = NULL;
+    curv2d_hypotrochoid_params_t hp;
+
+    CHECK(curv2d_epitrochoid_create(&ep, &c) == CURV2D_OK);
+    /* An epitrochoid is not a hypotrochoid. */
+    CHECK(curv2d_hypotrochoid_get_params(c, &hp) == CURV2D_ERR_TYPE_MISMATCH);
+    CHECK(curv2d_hypotrochoid_get_params(NULL, &hp) == CURV2D_ERR_NULL_POINTER);
+    CHECK(curv2d_hypotrochoid_get_params(c, NULL) == CURV2D_ERR_NULL_POINTER);
+    curv2d_curve_destroy(c);
+}
+
+static void test_period_rational(void)
+{
+    curv2d_interval_t dom;
+    curv2d_closure_t cl = CURV2D_CLOSURE_UNKNOWN;
+
+    /* R:r = 5:3 (coprime) -> closes after 3 revolutions: [0, 6*pi]. */
+    CHECK(curv2d_trochoid_period_rational(5, 3, &dom, &cl) == CURV2D_OK);
+    CHECK_APPROX(dom.t_min, 0.0, 0.0);
+    CHECK_APPROX(dom.t_max, 2.0 * PI * 3.0, 1e-12);
+    CHECK(cl == CURV2D_CLOSURE_CLOSED);
+
+    /* R:r = 4:2 -> reduces to 2:1 -> q = 1 -> [0, 2*pi]. */
+    CHECK(curv2d_trochoid_period_rational(4, 2, &dom, NULL) == CURV2D_OK);
+    CHECK_APPROX(dom.t_max, 2.0 * PI * 1.0, 1e-12);
+
+    /* R:r = 6:4 -> reduces to 3:2 -> q = 2 -> [0, 4*pi]. */
+    CHECK(curv2d_trochoid_period_rational(6, 4, &dom, NULL) == CURV2D_OK);
+    CHECK_APPROX(dom.t_max, 2.0 * PI * 2.0, 1e-12);
+
+    /* Invalid inputs. */
+    CHECK(curv2d_trochoid_period_rational(0, 3, &dom, &cl) == CURV2D_ERR_INVALID_PARAM);
+    CHECK(curv2d_trochoid_period_rational(5, -1, &dom, &cl) == CURV2D_ERR_INVALID_PARAM);
+    CHECK(curv2d_trochoid_period_rational(5, 3, NULL, NULL) == CURV2D_ERR_NULL_POINTER);
+}
+
 int main(void)
 {
     test_hypotrochoid_basic();
@@ -257,5 +361,8 @@ int main(void)
     test_epitrochoid_envelope_and_circle();
     test_invalid_params();
     test_large_parameter_nonfinite();
+    test_cycloids();
+    test_get_params_mismatch();
+    test_period_rational();
     TEST_RETURN();
 }

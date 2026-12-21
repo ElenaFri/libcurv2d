@@ -38,6 +38,12 @@ typedef struct {
 curv2d_status_t curv2d_ellipse_create(const curv2d_ellipse_params_t *params,
                                       curv2d_curve_t               **out_curve);
 
+/* Reads back an ellipse curve's parameters (the base shape, not any affine
+ * transform). Returns CURV2D_OK, CURV2D_ERR_NULL_POINTER, or
+ * CURV2D_ERR_TYPE_MISMATCH if the curve is not an ellipse. */
+curv2d_status_t curv2d_ellipse_get_params(const curv2d_curve_t    *curve,
+                                          curv2d_ellipse_params_t *out_params);
+
 #ifdef __cplusplus
 } /* extern "C" */
 #endif

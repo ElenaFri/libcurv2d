@@ -466,16 +466,22 @@ y(t) = (R + r) sin(t) - d sin(((R + r)/r) t)
 Same parameters and constraints as the hypotrochoid; the rolling circle rolls
 *outside* the fixed one. `suggested_domain = [0, 2π]`; `closure = UNKNOWN`.
 
-#### Cycloid convenience (special case)
+#### Cycloids (special case, implemented)
 
-A hypocycloid/epicycloid is the trochoid special case `d == r`. Reserved
-convenience wrappers (not in milestone 1), listed so the naming is consistent:
+A hypocycloid/epicycloid is the trochoid special case `d == r` (the pen sits on
+the rolling circle's rim), so it is fully determined by `R` and `r`. The
+convenience constructors build the trochoid with `d = r`; the resulting curve
+reports type `CURV2D_CURVE_HYPOTROCHOID` / `CURV2D_CURVE_EPITROCHOID` (of which it
+is a special case) with the name `"hypocycloid"` / `"epicycloid"`.
 
 ```c
-curv2d_status_t curv2d_hypocycloid_create(const curv2d_hypotrochoid_params_t *params,
-                                          curv2d_curve_t                    **out_curve);
-curv2d_status_t curv2d_epicycloid_create (const curv2d_epitrochoid_params_t  *params,
-                                          curv2d_curve_t                    **out_curve);
+typedef struct { double R, r; } curv2d_hypocycloid_params_t;
+typedef struct { double R, r; } curv2d_epicycloid_params_t;
+
+curv2d_status_t curv2d_hypocycloid_create(const curv2d_hypocycloid_params_t *params,
+                                          curv2d_curve_t                   **out_curve);
+curv2d_status_t curv2d_epicycloid_create (const curv2d_epicycloid_params_t  *params,
+                                          curv2d_curve_t                   **out_curve);
 ```
 
 #### Spirals (`curv2d/spiral.h`)
@@ -507,18 +513,25 @@ curv2d_status_t curv2d_spiral_logarithmic_create(
     const curv2d_spiral_logarithmic_params_t *params, curv2d_curve_t **out_curve);
 ```
 
-### 6.3 Optional per-family parameter accessors (reserved)
+### 6.3 Per-family parameter accessors (implemented)
 
-Because parameter structs are public, a symmetric read-back is natural and useful
-for bindings/inspection. Reserved, consistent naming (candidate for a later
-milestone, not milestone 1):
+Because parameter structs are public, each family provides a symmetric read-back,
+useful for inspection and serialisation. Each returns the **base shape**
+parameters (not any affine transform on the curve) and `CURV2D_ERR_TYPE_MISMATCH`
+if the curve is not of the requested family.
 
 ```c
-curv2d_status_t curv2d_circle_get_params(const curv2d_curve_t     *curve,
-                                         curv2d_circle_params_t   *out_params);
-/* ...and equivalents per family. Returns CURV2D_ERR_TYPE_MISMATCH if the curve
-   is not of the requested family. */
+curv2d_status_t curv2d_circle_get_params (const curv2d_curve_t *, curv2d_circle_params_t *);
+curv2d_status_t curv2d_ellipse_get_params(const curv2d_curve_t *, curv2d_ellipse_params_t *);
+curv2d_status_t curv2d_hypotrochoid_get_params(const curv2d_curve_t *, curv2d_hypotrochoid_params_t *);
+curv2d_status_t curv2d_epitrochoid_get_params (const curv2d_curve_t *, curv2d_epitrochoid_params_t *);
+curv2d_status_t curv2d_spiral_archimedean_get_params(const curv2d_curve_t *, curv2d_spiral_archimedean_params_t *);
+curv2d_status_t curv2d_spiral_logarithmic_get_params(const curv2d_curve_t *, curv2d_spiral_logarithmic_params_t *);
 ```
+
+(A hypocycloid/epicycloid reports the trochoid family, so
+`curv2d_hypotrochoid_get_params` / `curv2d_epitrochoid_get_params` read them back,
+with `d == r`.)
 
 ### 6.4 Parametric domains (summary)
 
@@ -998,14 +1011,15 @@ exact results:
 helpers as the sampler (so the transform is applied) and returns
 `CURV2D_ERR_NON_FINITE` if any sampled point is non-finite.
 
-### 12.3 Period / closure detection (explicit inputs)
+### 12.3 Period / closure detection for integer ratios (implemented)
 
-A future API will take exact rational inputs and report the closing period
-analytically, distinct from the `double`-ratio constructors:
+The library does not infer rationality from a curve's `double` `R/r` (§7), but a
+caller that knows the exact integer ratio can obtain the closing domain through
+this explicit helper, which lives in `curv2d/trochoid.h`:
 
 ```c
-/* Reserved: exact closure for an integer-ratio trochoid.
-   e.g. period in base-parameter revolutions q = r_int / gcd(R_int, r_int). */
+/* Closes over t in [0, 2*pi * q], q = r_int / gcd(R_int, r_int); out_closure is
+   CURV2D_CLOSURE_CLOSED. Either out pointer may be NULL (but not both). */
 curv2d_status_t curv2d_trochoid_period_rational(long R_int, long r_int,
                                                 curv2d_interval_t *out_domain,
                                                 curv2d_closure_t  *out_closure);
@@ -1108,8 +1122,16 @@ This design supports an incremental build.
     cover circle/ellipse exact bounds, exact-vs-sampled agreement (including a
     scaled+rotated circle), the `UNSUPPORTED` path for trochoids, and validation.
 
-Further families and helpers slot into the same generic interface with no public
-API changes.
+**Milestone 7 (implemented) — feature-complete vs the specification:**
+
+12. Cycloids (`curv2d_hypocycloid_create` / `curv2d_epicycloid_create`, the
+    trochoid `d == r` case) — completing the spec's curve list; per-family
+    `_get_params` accessors (§6.3); and `curv2d_trochoid_period_rational` for
+    integer ratios (§12.3). Cycloids and the period helper are also in the WASM
+    binding. Unit tests cover all three.
+
+The only remaining *optional* feature is adaptive sampling
+(`CURV2D_SAMPLE_ADAPTIVE`), which the specification lists as future work.
 
 ---
 
@@ -1118,7 +1140,8 @@ API changes.
 This appendix is the authoritative, copy-ready summary of the public surface.
 Symbols are tagged **[M1]** (milestone 1: core, circle, ellipse, sampling),
 **[M2]** (trochoids), **[M3]** (spirals), **[M5]** (affine transforms), **[M6]**
-(bounding boxes) — milestone 4 was the WASM binding, which adds no core symbols
+(bounding boxes), **[M7]** (cycloids, parameter accessors, rational period) —
+milestone 4 was the WASM binding, which adds no core symbols
 — or **[reserved]** (declared/named now for consistency, implemented later).
 Reserved symbols are *not* shipped yet and may be refined before they land.
 
@@ -1242,9 +1265,8 @@ typedef struct { double cx, cy; double r; } curv2d_circle_params_t;
 
 curv2d_status_t curv2d_circle_create(const curv2d_circle_params_t *params,
                                      curv2d_curve_t **out_curve);
-
-/* curv2d_status_t curv2d_circle_get_params(const curv2d_curve_t *curve,
-                                            curv2d_circle_params_t *out_params);  [reserved] */
+curv2d_status_t curv2d_circle_get_params(const curv2d_curve_t *curve,
+                                         curv2d_circle_params_t *out_params); /* [M7] */
 ```
 
 ### 16.5 `curv2d/ellipse.h`  [M1]
@@ -1254,26 +1276,35 @@ typedef struct { double cx, cy; double a, b; } curv2d_ellipse_params_t;
 
 curv2d_status_t curv2d_ellipse_create(const curv2d_ellipse_params_t *params,
                                       curv2d_curve_t **out_curve);
-
-/* curv2d_status_t curv2d_ellipse_get_params(...);  [reserved] */
+curv2d_status_t curv2d_ellipse_get_params(const curv2d_curve_t *curve,
+                                          curv2d_ellipse_params_t *out_params); /* [M7] */
 ```
 
-### 16.6 `curv2d/trochoid.h`  [M2 — implemented; cycloid wrappers reserved]
+### 16.6 `curv2d/trochoid.h`  [M2; cycloids / accessors / period M7]
 
 ```c
 typedef struct { double R, r, d; } curv2d_hypotrochoid_params_t;
 typedef struct { double R, r, d; } curv2d_epitrochoid_params_t;
+typedef struct { double R, r; }    curv2d_hypocycloid_params_t;  /* [M7] */
+typedef struct { double R, r; }    curv2d_epicycloid_params_t;   /* [M7] */
 
 curv2d_status_t curv2d_hypotrochoid_create(const curv2d_hypotrochoid_params_t *params,
                                            curv2d_curve_t **out_curve);
 curv2d_status_t curv2d_epitrochoid_create (const curv2d_epitrochoid_params_t *params,
                                            curv2d_curve_t **out_curve);
 
-/* Convenience (d == r):                                             [reserved] */
-curv2d_status_t curv2d_hypocycloid_create(const curv2d_hypotrochoid_params_t *params,
+/* Cycloids (d == r):                                                      [M7] */
+curv2d_status_t curv2d_hypocycloid_create(const curv2d_hypocycloid_params_t *params,
                                           curv2d_curve_t **out_curve);
-curv2d_status_t curv2d_epicycloid_create (const curv2d_epitrochoid_params_t *params,
+curv2d_status_t curv2d_epicycloid_create (const curv2d_epicycloid_params_t *params,
                                           curv2d_curve_t **out_curve);
+
+/* Parameter read-back and integer-ratio period:                          [M7] */
+curv2d_status_t curv2d_hypotrochoid_get_params(const curv2d_curve_t *, curv2d_hypotrochoid_params_t *);
+curv2d_status_t curv2d_epitrochoid_get_params (const curv2d_curve_t *, curv2d_epitrochoid_params_t *);
+curv2d_status_t curv2d_trochoid_period_rational(long R_int, long r_int,
+                                                curv2d_interval_t *out_domain,
+                                                curv2d_closure_t  *out_closure);
 ```
 
 ### 16.7 `curv2d/spiral.h`  [M3 — implemented]
@@ -1288,6 +1319,10 @@ curv2d_status_t curv2d_spiral_archimedean_create(
     const curv2d_spiral_archimedean_params_t *params, curv2d_curve_t **out_curve);
 curv2d_status_t curv2d_spiral_logarithmic_create(
     const curv2d_spiral_logarithmic_params_t *params, curv2d_curve_t **out_curve);
+curv2d_status_t curv2d_spiral_archimedean_get_params(
+    const curv2d_curve_t *, curv2d_spiral_archimedean_params_t *); /* [M7] */
+curv2d_status_t curv2d_spiral_logarithmic_get_params(
+    const curv2d_curve_t *, curv2d_spiral_logarithmic_params_t *); /* [M7] */
 ```
 
 ### 16.8 `curv2d/transform.h`  [M5 — implemented]
@@ -1320,11 +1355,10 @@ curv2d_status_t curv2d_curve_bounds_sampled(const curv2d_curve_t         *curve,
 
 ### 16.10 Reserved (summary)
 
-- `curv2d_hypocycloid_create` / `curv2d_epicycloid_create` — trochoid `d == r`
-  convenience wrappers (§6.2).
-- `curv2d_trochoid_period_rational` (§12.3).
-- Per-family `_get_params` accessors (§6.3).
-- `CURV2D_SAMPLE_ADAPTIVE` sampling mode.
+- `CURV2D_SAMPLE_ADAPTIVE` sampling mode — the one remaining *optional* feature
+  (needs an error-metric / output-determinism design; §14).
+- Custom allocator hook for `_sample_alloc` / constructors (§14).
+- Additional curve families (Lissajous, roses, …; §12.4).
 
-These introduce no changes to the milestone-1 symbols above; they only append new
+These introduce no changes to the shipped symbols above; they only append new
 enum values, headers and functions.

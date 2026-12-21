@@ -54,6 +54,16 @@ const sp = spiral.evaluate(0);
 check(approx(sp.x, 0.5) && approx(sp.y, 0), "log spiral evaluate(0) == (0.5, 0)");
 spiral.destroy();
 
+/* Cycloids (trochoid d == r) and the integer-ratio period helper. */
+const epi = curv2d.epicycloid(3, 1);
+const ep0 = epi.evaluate(0);
+check(approx(ep0.x, 3) && approx(ep0.y, 0), "epicycloid evaluate(0) == (3, 0)");
+epi.destroy();
+
+const per = curv2d.trochoidPeriod(5, 3);
+check(per.closed && approx(per.tMax, 6 * Math.PI, 1e-9),
+    "trochoidPeriod(5,3) -> [0, 6*pi], closed");
+
 /* Bounding boxes: exact for a circle, unsupported (null) for a trochoid. */
 const bc = curv2d.circle(0, 0, 2);
 const be = bc.boundsExact();

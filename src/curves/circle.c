@@ -77,3 +77,16 @@ curv2d_status_t curv2d_circle_create(const curv2d_circle_params_t *params,
     *out_curve = curve;
     return CURV2D_OK;
 }
+
+curv2d_status_t curv2d_circle_get_params(const curv2d_curve_t   *curve,
+                                         curv2d_circle_params_t *out_params)
+{
+    if (curve == NULL || out_params == NULL) {
+        return CURV2D_ERR_NULL_POINTER;
+    }
+    if (curve->type != CURV2D_CURVE_CIRCLE) {
+        return CURV2D_ERR_TYPE_MISMATCH;
+    }
+    *out_params = curve->params.circle;
+    return CURV2D_OK;
+}

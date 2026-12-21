@@ -112,6 +112,28 @@ curv2d_curve_t *curv2d_wasm_spiral_logarithmic_create(double cx, double cy,
     return curve;
 }
 
+EMSCRIPTEN_KEEPALIVE
+curv2d_curve_t *curv2d_wasm_hypocycloid_create(double R, double r)
+{
+    curv2d_hypocycloid_params_t p;
+    curv2d_curve_t *curve = NULL;
+    p.R = R;
+    p.r = r;
+    curv2d_hypocycloid_create(&p, &curve);
+    return curve;
+}
+
+EMSCRIPTEN_KEEPALIVE
+curv2d_curve_t *curv2d_wasm_epicycloid_create(double R, double r)
+{
+    curv2d_epicycloid_params_t p;
+    curv2d_curve_t *curve = NULL;
+    p.R = R;
+    p.r = r;
+    curv2d_epicycloid_create(&p, &curve);
+    return curve;
+}
+
 /* Creates a new curve applying the affine transform [m00..m12] to `base`.
  * Returns the new handle (or NULL on failure). */
 EMSCRIPTEN_KEEPALIVE
@@ -279,6 +301,23 @@ int curv2d_wasm_bounds_sampled(const curv2d_curve_t *curve, int mode,
 }
 
 /* ---- Misc -------------------------------------------------------------- */
+
+/* Exact closing domain for an integer-ratio trochoid. Writes
+ * [t_min, t_max, closure] into out3. Returns status. */
+EMSCRIPTEN_KEEPALIVE
+int curv2d_wasm_trochoid_period_rational(int R_int, int r_int, double *out3)
+{
+    curv2d_interval_t dom;
+    curv2d_closure_t cl;
+    curv2d_status_t status =
+        curv2d_trochoid_period_rational((long)R_int, (long)r_int, &dom, &cl);
+    if (status == CURV2D_OK) {
+        out3[0] = dom.t_min;
+        out3[1] = dom.t_max;
+        out3[2] = (double)cl;
+    }
+    return (int)status;
+}
 
 EMSCRIPTEN_KEEPALIVE
 const char *curv2d_wasm_version(void)

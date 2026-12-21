@@ -129,3 +129,32 @@ curv2d_status_t curv2d_spiral_logarithmic_create(
     *out_curve = curve;
     return CURV2D_OK;
 }
+
+curv2d_status_t curv2d_spiral_archimedean_get_params(
+    const curv2d_curve_t *curve, curv2d_spiral_archimedean_params_t *out_params)
+{
+    if (curve == NULL || out_params == NULL) {
+        return CURV2D_ERR_NULL_POINTER;
+    }
+    /* Both spiral families share CURV2D_CURVE_SPIRAL; distinguish by eval. */
+    if (curve->type != CURV2D_CURVE_SPIRAL
+        || curve->eval != curv2d_spiral_archimedean_eval) {
+        return CURV2D_ERR_TYPE_MISMATCH;
+    }
+    *out_params = curve->params.spiral_archimedean;
+    return CURV2D_OK;
+}
+
+curv2d_status_t curv2d_spiral_logarithmic_get_params(
+    const curv2d_curve_t *curve, curv2d_spiral_logarithmic_params_t *out_params)
+{
+    if (curve == NULL || out_params == NULL) {
+        return CURV2D_ERR_NULL_POINTER;
+    }
+    if (curve->type != CURV2D_CURVE_SPIRAL
+        || curve->eval != curv2d_spiral_logarithmic_eval) {
+        return CURV2D_ERR_TYPE_MISMATCH;
+    }
+    *out_params = curve->params.spiral_logarithmic;
+    return CURV2D_OK;
+}

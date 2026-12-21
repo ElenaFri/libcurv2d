@@ -58,6 +58,12 @@ export async function loadCurv2d(moduleFactory) {
             ["number", "number", "number", "number", "number", "number"]),
         spiralLogarithmic: cwrap("curv2d_wasm_spiral_logarithmic_create", "number",
             ["number", "number", "number", "number", "number", "number"]),
+        hypocycloid: cwrap("curv2d_wasm_hypocycloid_create", "number",
+            ["number", "number"]),
+        epicycloid: cwrap("curv2d_wasm_epicycloid_create", "number",
+            ["number", "number"]),
+        trochoidPeriod: cwrap("curv2d_wasm_trochoid_period_rational", "number",
+            ["number", "number", "number"]),
         transformed: cwrap("curv2d_wasm_transformed_create", "number",
             ["number", "number", "number", "number", "number", "number", "number"]),
         destroy: cwrap("curv2d_wasm_destroy", null, ["number"]),
@@ -237,5 +243,24 @@ export async function loadCurv2d(moduleFactory) {
             new Curve(fn.spiralArchimedean(cx, cy, a, b, tMin, tMax)),
         spiralLogarithmic: (cx, cy, a, b, tMin, tMax) =>
             new Curve(fn.spiralLogarithmic(cx, cy, a, b, tMin, tMax)),
+        hypocycloid: (R, r) => new Curve(fn.hypocycloid(R, r)),
+        epicycloid: (R, r) => new Curve(fn.epicycloid(R, r)),
+        /** Exact closing domain for an integer-ratio trochoid:
+         *  returns { tMin, tMax, closed }. */
+        trochoidPeriod: (Rint, rint) => {
+            const scratch = Module._malloc(3 * DBL);
+            try {
+                const st = fn.trochoidPeriod(Rint, rint, scratch);
+                if (st !== 0) throw fail("trochoidPeriod", st);
+                const base = scratch / DBL;
+                return {
+                    tMin: Module.HEAPF64[base],
+                    tMax: Module.HEAPF64[base + 1],
+                    closed: Module.HEAPF64[base + 2] === 2, // CURV2D_CLOSURE_CLOSED
+                };
+            } finally {
+                Module._free(scratch);
+            }
+        },
     };
 }
