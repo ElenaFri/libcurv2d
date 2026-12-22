@@ -162,6 +162,28 @@ static void test_composition_of_transforms(void)
     curv2d_curve_destroy(scaled_then_moved);
 }
 
+static void test_identity_transform(void)
+{
+    /* An exact-identity transform must fold back to the untransformed fast
+     * path: identical evaluation to the base curve. */
+    curv2d_circle_params_t cp = { 0.0, 0.0, 1.0 };
+    curv2d_curve_t *base = NULL;
+    curv2d_curve_t *same = NULL;
+    curv2d_affine_t id = curv2d_affine_identity();
+    curv2d_point_t a, b;
+
+    CHECK(curv2d_circle_create(&cp, &base) == CURV2D_OK);
+    CHECK(curv2d_curve_transformed_create(base, &id, &same) == CURV2D_OK);
+
+    CHECK(curv2d_curve_evaluate(same, 0.7, &a) == CURV2D_OK);
+    CHECK(curv2d_curve_evaluate(base, 0.7, &b) == CURV2D_OK);
+    CHECK_APPROX(a.x, b.x, 0.0);
+    CHECK_APPROX(a.y, b.y, 0.0);
+
+    curv2d_curve_destroy(base);
+    curv2d_curve_destroy(same);
+}
+
 static void test_invalid(void)
 {
     curv2d_circle_params_t cp = { 0.0, 0.0, 1.0 };
@@ -192,6 +214,7 @@ int main(void)
     test_base_independent_lifetime();
     test_rotation_and_sampling();
     test_composition_of_transforms();
+    test_identity_transform();
     test_invalid();
     TEST_RETURN();
 }

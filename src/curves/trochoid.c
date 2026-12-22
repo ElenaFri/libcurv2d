@@ -23,8 +23,8 @@ static void curv2d_hypotrochoid_eval(const curv2d_curve_t *curve,
                                      curv2d_point_t       *out_point)
 {
     const curv2d_hypotrochoid_params_t *p = &curve->params.hypotrochoid;
-    const double base = p->R - p->r;        /* radius of the carrier circle */
-    const double ratio = base / p->r;       /* (R - r) / r, well defined (r > 0) */
+    const double base = curve->cached.hypotrochoid[0];  /* R - r, precomputed */
+    const double ratio = curve->cached.hypotrochoid[1]; /* (R - r)/r, precomputed */
 
     out_point->x = base * cos(t) + p->d * cos(ratio * t);
     out_point->y = base * sin(t) - p->d * sin(ratio * t);
@@ -35,8 +35,8 @@ static void curv2d_epitrochoid_eval(const curv2d_curve_t *curve,
                                     curv2d_point_t       *out_point)
 {
     const curv2d_epitrochoid_params_t *p = &curve->params.epitrochoid;
-    const double base = p->R + p->r;        /* radius of the carrier circle */
-    const double ratio = base / p->r;       /* (R + r) / r, well defined (r > 0) */
+    const double base = curve->cached.epitrochoid[0];  /* R + r, precomputed */
+    const double ratio = curve->cached.epitrochoid[1]; /* (R + r)/r, precomputed */
 
     out_point->x = base * cos(t) - p->d * cos(ratio * t);
     out_point->y = base * sin(t) - p->d * sin(ratio * t);
@@ -78,6 +78,9 @@ static curv2d_status_t curv2d_build_hypotrochoid(double R, double r, double d,
     curve->params.hypotrochoid.R = R;
     curve->params.hypotrochoid.r = r;
     curve->params.hypotrochoid.d = d;
+    /* Immutable curve: cache the eval constants once. */
+    curve->cached.hypotrochoid[0] = R - r;
+    curve->cached.hypotrochoid[1] = (R - r) / r;
     *out_curve = curve;
     return CURV2D_OK;
 }
@@ -104,6 +107,9 @@ static curv2d_status_t curv2d_build_epitrochoid(double R, double r, double d,
     curve->params.epitrochoid.R = R;
     curve->params.epitrochoid.r = r;
     curve->params.epitrochoid.d = d;
+    /* Immutable curve: cache the eval constants once. */
+    curve->cached.epitrochoid[0] = R + r;
+    curve->cached.epitrochoid[1] = (R + r) / r;
     *out_curve = curve;
     return CURV2D_OK;
 }

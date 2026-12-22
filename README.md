@@ -52,9 +52,11 @@ ctest --test-dir build --output-on-failure
 ./build/examples/basic_circle
 ```
 
-Build options (all `ON` except the last): `CURV2D_BUILD_STATIC`,
+Build options (all `ON` except the last two): `CURV2D_BUILD_STATIC`,
 `CURV2D_BUILD_SHARED`, `CURV2D_BUILD_TESTS`, `CURV2D_BUILD_EXAMPLES`,
-`CURV2D_ENABLE_WARNINGS`, and `CURV2D_WARNINGS_AS_ERRORS` (`OFF`).
+`CURV2D_ENABLE_WARNINGS`, `CURV2D_WARNINGS_AS_ERRORS` (`OFF`), and
+`CURV2D_BUILD_BENCH` (`OFF`) — a sampling micro-benchmark for before/after
+performance comparisons, not run by CTest.
 
 WebAssembly: an Emscripten build produces a WASM module plus a JavaScript
 binding (see [`bindings/wasm/`](bindings/wasm/README.md)):

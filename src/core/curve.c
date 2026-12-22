@@ -193,23 +193,35 @@ curv2d_status_t curv2d_internal_compute_count(
     }
 }
 
-/* Computes the parameter value for sample index i (0 <= i < count). */
+/* BY_COUNT stride between consecutive interior parameters: hoisted out of the
+ * sampling loops so each point costs one multiply, not a divide. */
+double curv2d_internal_count_stride(const curv2d_sample_params_t *params,
+                                    size_t                       count)
+{
+    if (params->mode != CURV2D_SAMPLE_BY_COUNT || count < 2u) {
+        return 0.0;
+    }
+    return (params->t_end - params->t_start) / (double)(count - 1u);
+}
+
+/* Computes the parameter value for sample index i (0 <= i < count). `stride`
+ * must come from curv2d_internal_count_stride(params, count). */
 double curv2d_internal_param_at(const curv2d_sample_params_t *params,
-                                size_t count, size_t i)
+                                size_t count, size_t i, double stride)
 {
     if (params->mode == CURV2D_SAMPLE_BY_COUNT) {
-        if (count <= 1 || i == 0) {
+        if (count <= 1u || i == 0u) {
             return params->t_start;
         }
-        if (i == count - 1) {
+        if (i == count - 1u) {
             return params->t_end; /* exact endpoint, no FP drift */
         }
-        return params->t_start
-               + (double)i * (params->t_end - params->t_start) / (double)(count - 1);
+        /* Interior: within one ulp of i*(t_end - t_start)/(count - 1). */
+        return params->t_start + (double)i * stride;
     } else {
         /* BY_STEP */
         double t = params->t_start + (double)i * params->step;
-        if (i == count - 1 && t > params->t_end) {
+        if (i == count - 1u && t > params->t_end) {
             t = params->t_end; /* clamp: never exceed the final bound */
         }
         return t;
@@ -250,15 +262,18 @@ curv2d_status_t curv2d_curve_sample(const curv2d_curve_t         *curve,
         return CURV2D_ERR_BUFFER_TOO_SMALL;
     }
 
-    for (i = 0; i < required; ++i) {
-        double t = curv2d_internal_param_at(params, required, i);
-        curv2d_point_t pt;
-        curv2d_internal_eval(curve, t, &pt);
-        if (!isfinite(pt.x) || !isfinite(pt.y)) {
-            *out_count = i; /* documented partial result: finite prefix length */
-            return CURV2D_ERR_NON_FINITE;
+    {
+        const double stride = curv2d_internal_count_stride(params, required);
+        for (i = 0; i < required; ++i) {
+            double t = curv2d_internal_param_at(params, required, i, stride);
+            curv2d_point_t pt;
+            curv2d_internal_eval(curve, t, &pt);
+            if (!isfinite(pt.x) || !isfinite(pt.y)) {
+                *out_count = i; /* documented partial result: finite prefix length */
+                return CURV2D_ERR_NON_FINITE;
+            }
+            out_points[i] = pt;
         }
-        out_points[i] = pt;
     }
 
     *out_count = required;

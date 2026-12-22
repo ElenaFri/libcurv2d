@@ -630,7 +630,9 @@ typedef struct {
   `t_i = t_start + i * (t_end - t_start) / (count - 1)` for `i = 0 … count-1`.
   The implementation sets `t_0 = t_start` and `t_{count-1} = t_end` **exactly**
   (not via the formula) so both endpoints are reproduced without floating-point
-  drift.
+  drift. Interior parameters are computed with the per-pass hoisted stride
+  `t_i = t_start + i * ((t_end - t_start) / (count - 1))`, which may differ from
+  the naive one-shot formula by at most one ulp.
 - Produces **exactly `count`** points. `t_end < t_start` is allowed (descending
   sampling); `t_end == t_start` yields `count` coincident points.
 - Count never overflows (it *is* `count`), so BY_COUNT cannot return

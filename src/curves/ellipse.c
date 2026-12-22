@@ -19,19 +19,24 @@ static void curv2d_ellipse_eval(const curv2d_curve_t *curve,
     out_point->y = p->cy + p->b * sin(t);
 }
 
-/* Exact AABB of an ellipse under the curve's affine transform.
- * A transformed ellipse point is
+/* Exact AABB of an ellipse centred at (cx, cy) with semi-axes (a, b) under
+ * the curve's affine transform. Shared by the ellipse and circle families
+ * (a circle is an ellipse with a == b == r).
+ * A transformed point is
  *   X0 + m00*a*cos + m01*b*sin,  Y0 + m10*a*cos + m11*b*sin
  * whose extents are sqrt((m00*a)^2+(m01*b)^2) and sqrt((m10*a)^2+(m11*b)^2). */
-static curv2d_status_t curv2d_ellipse_bounds_exact(const curv2d_curve_t *curve,
-                                                   curv2d_bounds_t      *out_bounds)
+curv2d_status_t curv2d_internal_transformed_ellipse_bounds(
+    const curv2d_curve_t *curve,
+    double cx, double cy, double a, double b,
+    curv2d_bounds_t *out_bounds)
 {
-    const curv2d_ellipse_params_t *p = &curve->params.ellipse;
     const curv2d_affine_t *m = &curve->transform;
-    const double x0 = m->m00 * p->cx + m->m01 * p->cy + m->m02;
-    const double y0 = m->m10 * p->cx + m->m11 * p->cy + m->m12;
-    const double hx = sqrt(m->m00 * p->a * m->m00 * p->a + m->m01 * p->b * m->m01 * p->b);
-    const double hy = sqrt(m->m10 * p->a * m->m10 * p->a + m->m11 * p->b * m->m11 * p->b);
+    const double x0 = m->m00 * cx + m->m01 * cy + m->m02;
+    const double y0 = m->m10 * cx + m->m11 * cy + m->m12;
+    const double hx = sqrt((m->m00 * a) * (m->m00 * a)
+                           + (m->m01 * b) * (m->m01 * b));
+    const double hy = sqrt((m->m10 * a) * (m->m10 * a)
+                           + (m->m11 * b) * (m->m11 * b));
 
     if (!isfinite(x0) || !isfinite(y0) || !isfinite(hx) || !isfinite(hy)) {
         return CURV2D_ERR_NON_FINITE;
@@ -41,6 +46,14 @@ static curv2d_status_t curv2d_ellipse_bounds_exact(const curv2d_curve_t *curve,
     out_bounds->min.y = y0 - hy;
     out_bounds->max.y = y0 + hy;
     return CURV2D_OK;
+}
+
+static curv2d_status_t curv2d_ellipse_bounds_exact(const curv2d_curve_t *curve,
+                                                   curv2d_bounds_t      *out_bounds)
+{
+    const curv2d_ellipse_params_t *p = &curve->params.ellipse;
+    return curv2d_internal_transformed_ellipse_bounds(curve, p->cx, p->cy,
+                                                      p->a, p->b, out_bounds);
 }
 
 curv2d_status_t curv2d_ellipse_create(const curv2d_ellipse_params_t *params,

@@ -18,7 +18,8 @@ endif()
 option(CURV2D_BUILD_SHARED   "Build the shared library"      ON)
 option(CURV2D_BUILD_STATIC   "Build the static library"      ON)
 option(CURV2D_BUILD_TESTS    "Build the unit tests"          ON)
-option(CURV2D_BUILD_EXAMPLES "Build the examples"            ON)
+option(CURV2D_BUILD_EXAMPLES "Build the examples"           ON)
+option(CURV2D_BUILD_BENCH    "Build the sampling micro-benchmark (not run by CTest)" OFF)
 option(CURV2D_ENABLE_WARNINGS "Enable a strict warning set"  ON)
 option(CURV2D_WARNINGS_AS_ERRORS "Treat warnings as errors"  OFF)
 option(CURV2D_ENABLE_COVERAGE "Build with code coverage instrumentation" OFF)
@@ -132,6 +133,11 @@ endif()
 # ---- Examples --------------------------------------------------------------
 if(CURV2D_BUILD_EXAMPLES)
     add_subdirectory(examples)
+endif()
+
+# ---- Micro-benchmark -------------------------------------------------------
+if(CURV2D_BUILD_BENCH AND NOT EMSCRIPTEN)
+    add_subdirectory(bench)
 endif()
 
 # ---- WebAssembly binding ---------------------------------------------------

@@ -62,6 +62,17 @@ static int curv2d_affine_is_finite(const curv2d_affine_t *m)
         && isfinite(m->m10) && isfinite(m->m11) && isfinite(m->m12);
 }
 
+/* Exact identity test. Valid here because the builders produce exactly these
+ * values (or compositions that reduce to them); transforms that are merely
+ * "mathematically identity" (e.g. a rotation by 2*pi) do not match and stay
+ * on the transformed path, which is the conservative choice. */
+static int curv2d_affine_is_identity(const curv2d_affine_t *m)
+{
+    return m->m00 == 1.0 && m->m11 == 1.0
+        && m->m01 == 0.0 && m->m10 == 0.0
+        && m->m02 == 0.0 && m->m12 == 0.0;
+}
+
 curv2d_status_t curv2d_curve_transformed_create(const curv2d_curve_t  *base,
                                                 const curv2d_affine_t *transform,
                                                 curv2d_curve_t       **out_curve)
@@ -86,7 +97,9 @@ curv2d_status_t curv2d_curve_transformed_create(const curv2d_curve_t  *base,
      * own transform), then compose the new transform on the outside. */
     *curve = *base;
     curve->transform = curv2d_affine_multiply(*transform, base->transform);
-    curve->has_transform = 1;
+    /* Skip the transform at evaluation time when the composed result is
+     * exactly the identity (e.g. composing inverse translations). */
+    curve->has_transform = !curv2d_affine_is_identity(&curve->transform);
 
     *out_curve = curve;
     return CURV2D_OK;

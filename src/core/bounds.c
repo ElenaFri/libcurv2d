@@ -40,22 +40,27 @@ curv2d_status_t curv2d_curve_bounds_sampled(const curv2d_curve_t         *curve,
         return status;
     }
 
-    /* The conventions guarantee count >= 1. */
-    for (i = 0; i < count; ++i) {
-        double t = curv2d_internal_param_at(params, count, i);
-        curv2d_point_t pt;
-        curv2d_internal_eval(curve, t, &pt);
-        if (!isfinite(pt.x) || !isfinite(pt.y)) {
-            return CURV2D_ERR_NON_FINITE;
-        }
-        if (i == 0) {
-            min_x = max_x = pt.x;
-            min_y = max_y = pt.y;
-        } else {
-            if (pt.x < min_x) min_x = pt.x;
-            if (pt.x > max_x) max_x = pt.x;
-            if (pt.y < min_y) min_y = pt.y;
-            if (pt.y > max_y) max_y = pt.y;
+    {
+        const double stride = curv2d_internal_count_stride(params, count);
+        /* The conventions guarantee count >= 1. */
+        for (i = 0; i < count; ++i) {
+            double t = curv2d_internal_param_at(params, count, i, stride);
+            curv2d_point_t pt;
+            curv2d_internal_eval(curve, t, &pt);
+            if (!isfinite(pt.x) || !isfinite(pt.y)) {
+                return CURV2D_ERR_NON_FINITE;
+            }
+            if (i == 0) {
+                min_x = max_x = pt.x;
+                min_y = max_y = pt.y;
+            } else {
+                /* Branchless min/max (compiles to minsd/maxsd on x86).
+                 * No NaN can reach here: finiteness was checked above. */
+                min_x = fmin(min_x, pt.x);
+                max_x = fmax(max_x, pt.x);
+                min_y = fmin(min_y, pt.y);
+                max_y = fmax(max_y, pt.y);
+            }
         }
     }
 
