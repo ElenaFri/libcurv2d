@@ -44,6 +44,7 @@ export async function loadCurv2d(moduleFactory) {
     const cwrap = Module.cwrap;
     const DBL = 8; /* bytes per double */
     const PT = 2 * DBL; /* bytes per curv2d_point_t */
+    const ERR_NON_FINITE = 5; /* CURV2D_ERR_NON_FINITE, see include/curv2d/types.h */
 
     const fn = {
         circle: cwrap("curv2d_wasm_circle_create", "number",
@@ -145,35 +146,19 @@ export async function loadCurv2d(moduleFactory) {
             return this._sample(SampleMode.BY_STEP, tStart, tEnd, 0, step);
         }
 
-        /**
+    /**
          * Returns a Float64Array laid out as [x0, y0, x1, y1, ...]. On a
          * non-finite result the returned array holds the valid finite prefix.
+         *
+         * One-shot convenience: the samples are written through a shared,
+         * persistent internal sampler, then copied out so the caller owns the
+         * result indefinitely. For animation loops that resample every frame,
+         * prefer a dedicated Sampler (see createSampler) which skips the copy.
          */
         _sample(mode, tStart, tEnd, count, step) {
-            const countPtr = Module._malloc(4); /* size_t (wasm32) */
-            try {
-                let st = fn.sampleCount(mode, tStart, tEnd, count, step, countPtr);
-                if (st !== 0) throw fail("sampleCount", st);
-                const needed = Module.HEAPU32[countPtr >> 2];
-
-                const buf = Module._malloc(needed * PT);
-                try {
-                    st = fn.sampleInto(this._ptr, mode, tStart, tEnd, count, step,
-                        buf, needed, countPtr);
-                    if (st !== 0 && st !== 5 /* CURV2D_ERR_NON_FINITE */) {
-                        throw fail("sample", st);
-                    }
-                    const written = Module.HEAPU32[countPtr >> 2];
-                    const base = buf / DBL;
-                    const out = new Float64Array(written * 2);
-                    out.set(Module.HEAPF64.subarray(base, base + written * 2));
-                    return out;
-                } finally {
-                    Module._free(buf);
-                }
-            } finally {
-                Module._free(countPtr);
-            }
+            if (sharedSampler === null) sharedSampler = new Sampler();
+            const view = sharedSampler._sample(this, mode, tStart, tEnd, count, step);
+            return new Float64Array(view); /* copy: the caller owns the result */
         }
 
         /** Exact AABB { minX, minY, maxX, maxY }, or null if the family has no
@@ -231,10 +216,133 @@ export async function loadCurv2d(moduleFactory) {
         }
     }
 
+    /**
+     * A reusable sampling buffer for animation loops.
+     *
+     * The one-shot Curve#sampleBy* methods hand the caller an owned copy, so
+     * they allocate and copy on every call. A Sampler instead keeps a
+     * persistent point buffer in WASM linear memory, grows it only when a
+     * larger capacity is needed, and returns zero-copy views of it:
+     *
+     *   const sampler = curv2d.createSampler();
+     *   const pts = sampler.sampleByCount(curve, tMin, tMax, 4000);
+     *   // pts: Float64Array view [x0,y0,x1,y1,...], pts.length/2 points
+     *
+     * The view is only valid until the next sample call on this sampler (the
+     * buffer is overwritten in place). On a non-finite result the view holds
+     * the valid finite prefix, so its length shrinks accordingly. A Sampler can
+     * serve several curves; never use one from several threads at once.
+     */
+    class Sampler {
+        constructor(minCapacity = 0) {
+            this._countPtr = Module._malloc(4); /* size_t (wasm32) */
+            this._buf = 0;
+            this._capacity = 0;
+            this._view = null; /* full-capacity view, rebuilt lazily */
+            this.count = 0; /* points written by the last sample call */
+            if ((minCapacity | 0) > 0) {
+                this._ensure(minCapacity | 0);
+            }
+        }
+
+        /** Current buffer capacity, in points. */
+        get capacity() {
+            return this._capacity;
+        }
+
+        /** Grows the persistent buffer to hold at least `points` points.
+         * Growth is amortised: the capacity at least doubles each time. */
+        _ensure(points) {
+            if (points <= this._capacity) {
+                return;
+            }
+            const grown = Math.max(points, this._capacity * 2);
+            const buf = Module._malloc(grown * PT);
+            if (!buf) {
+                throw new Error("curv2d: sampler buffer allocation failed");
+            }
+            if (this._buf) {
+                Module._free(this._buf);
+            }
+            this._buf = buf;
+            this._capacity = grown;
+            this._view = null;
+        }
+
+        /* (Re)builds the cached view. ALLOW_MEMORY_GROWTH is on: growing the
+         * WASM heap detaches the old ArrayBuffer, so detect it via the buffer
+         * identity instead of trusting the cached view. */
+        _ensureView() {
+            if (this._view === null || this._view.buffer !== Module.HEAPF64.buffer) {
+                this._view = new Float64Array(Module.HEAPF64.buffer,
+                    this._buf, this._capacity * 2);
+            }
+            return this._view;
+        }
+
+        _sample(curve, mode, tStart, tEnd, count, step) {
+            if (!this._countPtr) {
+                throw new Error("curv2d: sampler already destroyed");
+            }
+            if (!(curve instanceof Curve)) {
+                throw new Error("curv2d: expected a Curve instance");
+            }
+
+            let st = fn.sampleCount(mode, tStart, tEnd, count, step, this._countPtr);
+            if (st !== 0) throw fail("sampleCount", st);
+            const needed = Module.HEAPU32[this._countPtr >> 2];
+
+            this._ensure(needed);
+            st = fn.sampleInto(curve._ptr, mode, tStart, tEnd, count, step,
+                this._buf, this._capacity, this._countPtr);
+            if (st !== 0 && st !== ERR_NON_FINITE) throw fail("sample", st);
+
+            const written = Module.HEAPU32[this._countPtr >> 2];
+            if (written > this._capacity) {
+                throw new Error("curv2d: sampler overrun (library bug?)");
+            }
+            this.count = written;
+            /* Zero-copy view of exactly the points written. */
+            return this._ensureView().subarray(0, written * 2);
+        }
+
+        /** N evenly spaced points over [tStart, tEnd] (endpoints included).
+         * Returns a Float64Array view valid until the next sample call. */
+        sampleByCount(curve, tStart, tEnd, count) {
+            return this._sample(curve, SampleMode.BY_COUNT, tStart, tEnd, count, 0);
+        }
+
+        /** Points at tStart + i*step, never exceeding tEnd. Returns a
+         * Float64Array view valid until the next sample call. */
+        sampleByStep(curve, tStart, tEnd, step) {
+            return this._sample(curve, SampleMode.BY_STEP, tStart, tEnd, 0, step);
+        }
+
+        /** Releases the WASM-side buffer and count slot. Safe to repeat. */
+        destroy() {
+            if (this._countPtr) {
+                Module._free(this._countPtr);
+                this._countPtr = 0;
+            }
+            if (this._buf) {
+                Module._free(this._buf);
+                this._buf = 0;
+            }
+            this._capacity = 0;
+            this._view = null;
+            this.count = 0;
+        }
+    }
+
+    /* Shared internal sampler backing the one-shot Curve#sampleBy* methods: a
+     * single reused buffer instead of a malloc/copy/free per call. */
+    let sharedSampler = null;
+
     return {
         version: () => fn.version(),
         statusString: (status) => fn.statusString(status),
         Curve,
+        Sampler,
         circle: (cx, cy, r) => new Curve(fn.circle(cx, cy, r)),
         ellipse: (cx, cy, a, b) => new Curve(fn.ellipse(cx, cy, a, b)),
         hypotrochoid: (R, r, d) => new Curve(fn.hypotrochoid(R, r, d)),
@@ -245,6 +353,9 @@ export async function loadCurv2d(moduleFactory) {
             new Curve(fn.spiralLogarithmic(cx, cy, a, b, tMin, tMax)),
         hypocycloid: (R, r) => new Curve(fn.hypocycloid(R, r)),
         epicycloid: (R, r) => new Curve(fn.epicycloid(R, r)),
+        /** A reusable sampling buffer (see the Sampler class). Grows to at
+         *  least `minCapacity` points up front; pass 0 to allocate lazily. */
+        createSampler: (minCapacity = 0) => new Sampler(minCapacity),
         /** Exact closing domain for an integer-ratio trochoid:
          *  returns { tMin, tMax, closed }. */
         trochoidPeriod: (Rint, rint) => {

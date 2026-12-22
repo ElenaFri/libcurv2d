@@ -1046,6 +1046,13 @@ API whose only job is to minimise JS ↔ WASM crossings:
   animation path, or library-allocated via `curv2d_wasm_sample_alloc`).
 - A small ES-module wrapper (`curv2d.mjs`, `loadCurv2d` + a `Curve` class) gives
   JavaScript an ergonomic API; a Node smoke test runs in CI.
+- For animation loops that resample every frame, the wrapper also offers a
+  reusable `Sampler` (`curv2d.createSampler()`): a persistent WASM-side point
+  buffer that grows only when a larger capacity is needed and returns
+  zero-copy `Float64Array` views — no per-call allocation, free or copy. The
+  one-shot `Curve#sampleBy*` methods keep their owned-copy contract but now
+  delegate to a shared internal sampler (a single reused buffer instead of a
+  malloc/copy/free per call).
 
 The build emits an ES6 module (`curv2d_wasm.mjs` + `.wasm`) via
 `-sMODULARIZE -sEXPORT_ES6`. No WASM concern leaks into `include/curv2d/`.

@@ -32,6 +32,7 @@
     <label for="turns">turns</label>
     <input id="turns" type="number" value="3" step="1" min="1" />
     <button id="draw">Draw</button>
+    <label><input id="animate" type="checkbox" /> animate d (resamples every frame)</label>
   </div>
   <canvas id="canvas" width="640" height="640"></canvas>
 
@@ -45,15 +46,19 @@
     const canvas = document.getElementById("canvas");
     const ctx = canvas.getContext("2d");
 
-    function draw() {
-      const R = +document.getElementById("R").value;
-      const r = +document.getElementById("r").value;
-      const d = +document.getElementById("d").value;
-      const turns = Math.max(1, +document.getElementById("turns").value);
+    /* A persistent sampler: redraws resample into the same WASM-side buffer
+     * with zero per-frame allocation or copying. */
+    const sampler = curv2d.createSampler();
 
-      const curve = curv2d.hypotrochoid(R, r, d);
-      try {
-        const pts = curve.sampleByCount(0, turns * 2 * Math.PI, 4000);
+    function draw() {
+        const R = +document.getElementById("R").value;
+        const r = +document.getElementById("r").value;
+        const d = +document.getElementById("d").value;
+        const turns = Math.max(1, +document.getElementById("turns").value);
+
+        const curve = curv2d.hypotrochoid(R, r, d);
+        try {
+            const pts = sampler.sampleByCount(curve, 0, turns * 2 * Math.PI, 4000);
 
         // Fit the points to the canvas.
         let maxAbs = 1e-9;
@@ -78,6 +83,21 @@
 
     document.getElementById("draw").addEventListener("click", draw);
     draw();
+
+    /* Animate d: each frame resamples 4000 points through the persistent
+     * sampler (the allocation-free hot path the binding is designed for). */
+    const dInput = document.getElementById("d");
+    const animate = document.getElementById("animate");
+    const t0 = performance.now();
+    animate.addEventListener("change", () => {
+        if (animate.checked) requestAnimationFrame(loop);
+    });
+    function loop() {
+        if (!animate.checked) return;
+        dInput.value = (5 + 2 * Math.sin((performance.now() - t0) / 1000)).toFixed(2);
+        draw();
+        requestAnimationFrame(loop);
+    }
   </script>
 </body>
 </html>

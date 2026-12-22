@@ -94,6 +94,72 @@ try {
 }
 check(threw, "invalid circle (r < 0) throws");
 
+/* Reusable sampler: persistent buffer, zero-copy views, growth, partial. */
+{
+    const sc = curv2d.circle(0, 0, 2);
+    const sampler = curv2d.createSampler();
+
+    /* Basic use: BY_COUNT view with the right length and values. */
+    let v = sampler.sampleByCount(sc, 0, 2 * Math.PI, 4);
+    check(v instanceof Float64Array && v.length === 8,
+        "sampler BY_COUNT view: 4 points -> 8 doubles");
+    check(approx(v[0], 2) && approx(v[1], 0), "sampler view first point == (2, 0)");
+
+    /* Zero copy: an earlier view aliases the persistent buffer, so it sees the
+     * data written by the next call. The 3rd point differs between the two
+     * sweeps: t = 2*pi/3 -> x = -1, vs t = pi/3 -> x = 1. */
+    const before = v[2];
+    const v1 = sampler.sampleByCount(sc, 0, Math.PI, 4);
+    check(approx(v1[2], 1, 1e-9), "sampler BY_COUNT over [0, pi]: 3rd point x == 1");
+    check(approx(v[2], 1, 1e-9) && !approx(before, v[2], 1e-9),
+        "earlier sampler view aliases the buffer (zero copy)");
+
+    /* Reuse with a smaller count: shorter view over the same buffer. */
+    v = sampler.sampleByCount(sc, 0, 2 * Math.PI, 2);
+    check(v.length === 4 && sampler.count === 2, "sampler reuse with fewer points");
+
+    /* Growth beyond the current capacity. */
+    v = sampler.sampleByCount(sc, 0, 2 * Math.PI, 1000);
+    check(v.length === 2000 && sampler.capacity >= 1000,
+        "sampler grows to 1000 points");
+    let onCircle = true;
+    for (let i = 0; i < v.length; i += 2) {
+        if (!approx(Math.hypot(v[i], v[i + 1]), 2, 1e-9)) onCircle = false;
+    }
+    check(onCircle, "sampler grown buffer: all points on the circle");
+
+    /* BY_STEP through the sampler. */
+    v = sampler.sampleByStep(sc, 0, 1, 0.25);
+    check(v.length === 10, "sampler BY_STEP: 5 points over [0,1] step 0.25");
+    check(approx(v[0], 2) && approx(v[8], 2 * Math.cos(1), 1e-12),
+        "sampler BY_STEP endpoints");
+
+    /* Non-finite result: the view holds the valid finite prefix. */
+    const nh = curv2d.hypotrochoid(3, 1, 1); /* ratio (R-r)/r = 2 */
+    v = sampler.sampleByCount(nh, 0, 1e308, 3);
+    check(v.length === 4, "sampler partial result: 2 of 3 points finite");
+    check(Number.isFinite(v[0]) && Number.isFinite(v[3]),
+        "sampler partial points are finite");
+    nh.destroy();
+
+    /* A destroyed sampler refuses further use; destroy is repeatable. */
+    sampler.destroy();
+    sampler.destroy();
+    threw = false;
+    try {
+        sampler.sampleByCount(sc, 0, 1, 4);
+    } catch {
+        threw = true;
+    }
+    check(threw, "sampling through a destroyed sampler throws");
+
+    /* The one-shot API still returns an independent, caller-owned copy. */
+    const owned = sc.sampleByCount(0, 2 * Math.PI, 8);
+    check(owned instanceof Float64Array && owned.length === 16 && approx(owned[0], 2),
+        "one-shot sampleByCount still returns an owned copy");
+    sc.destroy();
+}
+
 if (failures > 0) {
     console.error(`${failures} check(s) failed`);
     process.exit(1);
