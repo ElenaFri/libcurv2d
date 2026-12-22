@@ -32,6 +32,20 @@ int main(void)
     CHECK_APPROX(info.suggested_domain.t_max, 2.0 * PI, 1e-12);
     CHECK(curv2d_curve_type(c) == CURV2D_CURVE_CIRCLE);
 
+    /* --- introspection rejects NULL arguments --- */
+    CHECK(curv2d_curve_get_info(NULL, &info) == CURV2D_ERR_NULL_POINTER);
+    CHECK(curv2d_curve_get_info(c, NULL) == CURV2D_ERR_NULL_POINTER);
+
+    /* --- suggested-domain accessor --- */
+    {
+        curv2d_interval_t dom;
+        CHECK(curv2d_curve_suggested_domain(c, &dom) == CURV2D_OK);
+        CHECK_APPROX(dom.t_min, 0.0, 0.0);
+        CHECK_APPROX(dom.t_max, 2.0 * PI, 1e-12);
+        CHECK(curv2d_curve_suggested_domain(NULL, &dom) == CURV2D_ERR_NULL_POINTER);
+        CHECK(curv2d_curve_suggested_domain(c, NULL) == CURV2D_ERR_NULL_POINTER);
+    }
+
     /* --- evaluation at known angles --- */
     CHECK(curv2d_curve_evaluate(c, 0.0, &pt) == CURV2D_OK);
     CHECK_APPROX(pt.x, cx + r, 1e-12);

@@ -59,6 +59,11 @@ struct curv2d_curve {
  * NULL on failure. Defined in src/core/curve.c. */
 curv2d_curve_t *curv2d_internal_curve_alloc(void);
 
+/* Test-only fault injection, defined in src/core/curve.c and never installed:
+ * makes the *next* curv2d_internal_curve_alloc() call fail (return NULL), then
+ * auto-resets. Used solely by the unit tests to exercise CURV2D_ERR_ALLOC. */
+void curv2d_internal_inject_alloc_failure(void);
+
 /* Internal sampling helpers shared by the sampler and the bounding-box code.
  * All defined in src/core/curve.c. */
 curv2d_status_t curv2d_internal_compute_count(const curv2d_sample_params_t *params,

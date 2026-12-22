@@ -50,6 +50,7 @@ static void test_ellipse_params(void)
 {
     curv2d_ellipse_params_t in = { -1.0, 0.5, 4.0, 2.0 };
     curv2d_ellipse_params_t out;
+    curv2d_circle_params_t wrong;
     curv2d_curve_t *c = NULL;
 
     CHECK(curv2d_ellipse_create(&in, &c) == CURV2D_OK);
@@ -58,6 +59,11 @@ static void test_ellipse_params(void)
     CHECK_APPROX(out.cy, 0.5, 0.0);
     CHECK_APPROX(out.a, 4.0, 0.0);
     CHECK_APPROX(out.b, 2.0, 0.0);
+
+    /* An ellipse is not a circle; NULL arguments are rejected. */
+    CHECK(curv2d_circle_get_params(c, &wrong) == CURV2D_ERR_TYPE_MISMATCH);
+    CHECK(curv2d_ellipse_get_params(NULL, &out) == CURV2D_ERR_NULL_POINTER);
+    CHECK(curv2d_ellipse_get_params(c, NULL) == CURV2D_ERR_NULL_POINTER);
     curv2d_curve_destroy(c);
 }
 
@@ -85,6 +91,12 @@ static void test_spiral_params(void)
     /* The two spiral kinds share a type tag but must not be confused. */
     CHECK(curv2d_spiral_archimedean_get_params(l, &aout) == CURV2D_ERR_TYPE_MISMATCH);
     CHECK(curv2d_spiral_logarithmic_get_params(a, &lout) == CURV2D_ERR_TYPE_MISMATCH);
+
+    /* NULL arguments. */
+    CHECK(curv2d_spiral_archimedean_get_params(NULL, &aout) == CURV2D_ERR_NULL_POINTER);
+    CHECK(curv2d_spiral_archimedean_get_params(a, NULL) == CURV2D_ERR_NULL_POINTER);
+    CHECK(curv2d_spiral_logarithmic_get_params(NULL, &lout) == CURV2D_ERR_NULL_POINTER);
+    CHECK(curv2d_spiral_logarithmic_get_params(l, NULL) == CURV2D_ERR_NULL_POINTER);
 
     curv2d_curve_destroy(a);
     curv2d_curve_destroy(l);

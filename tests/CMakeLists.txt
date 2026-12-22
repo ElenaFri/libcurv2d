@@ -16,6 +16,7 @@ set(CURV2D_TESTS
     test_transform
     test_bounds
     test_params
+    test_alloc
     test_sampling)
 
 foreach(test_name ${CURV2D_TESTS})

@@ -18,9 +18,26 @@
 
 /* ---- Allocation ------------------------------------------------------------ */
 
+/* Test-only fault injection (see curv2d_internal_inject_alloc_failure): when
+ * set, the next curv2d_internal_curve_alloc() fails and the flag auto-resets.
+ * Never part of the public API; tests run single-threaded, so no locking. */
+static int curv2d_alloc_fail_once = 0;
+
+void curv2d_internal_inject_alloc_failure(void)
+{
+    curv2d_alloc_fail_once = 1;
+}
+
 curv2d_curve_t *curv2d_internal_curve_alloc(void)
 {
-    curv2d_curve_t *curve = (curv2d_curve_t *)calloc(1, sizeof(struct curv2d_curve));
+    curv2d_curve_t *curve;
+
+    if (curv2d_alloc_fail_once) {
+        curv2d_alloc_fail_once = 0;
+        return NULL;
+    }
+
+    curve = (curv2d_curve_t *)calloc(1, sizeof(struct curv2d_curve));
     if (curve != NULL) {
         /* Identity transform (calloc already zeroed the off-diagonal terms). */
         curve->transform.m00 = 1.0;

@@ -115,6 +115,20 @@ static void test_by_step(curv2d_curve_t *c)
     sp.step = 0.3;
     CHECK(curv2d_sample_count(&sp, &n) == CURV2D_OK);
     CHECK(n == 1);
+
+    /* A ratio within SAMPLE_EPS of an integer snaps up, so the last computed
+     * parameter can overshoot t_end by a rounding hair: it must be clamped
+     * back to t_end exactly, never beyond it. */
+    sp.t_start = 0.0;
+    sp.t_end = 0.999999999999;
+    sp.step = 0.5;
+    CHECK(curv2d_sample_count(&sp, &n) == CURV2D_OK);
+    CHECK(n == 3);
+    n = 0;
+    CHECK(curv2d_curve_sample(c, &sp, buf, 16, &n) == CURV2D_OK);
+    CHECK(n == 3);
+    CHECK_APPROX(buf[2].x, cos(sp.t_end), 1e-12);
+    CHECK_APPROX(buf[2].y, sin(sp.t_end), 1e-12);
 }
 
 static void test_buffer_contract(curv2d_curve_t *c)
@@ -253,6 +267,12 @@ static void test_alloc(curv2d_curve_t *c)
     /* NULL out_buffer */
     sp.count = 4;
     CHECK(curv2d_curve_sample_alloc(c, &sp, NULL) == CURV2D_ERR_NULL_POINTER);
+
+    /* NULL curve / params */
+    CHECK(curv2d_curve_sample_alloc(NULL, &sp, &pb) == CURV2D_ERR_NULL_POINTER);
+    CHECK(curv2d_curve_sample_alloc(c, NULL, &pb) == CURV2D_ERR_NULL_POINTER);
+    CHECK(pb.points == NULL);
+    CHECK(pb.count == 0);
 }
 
 int main(void)

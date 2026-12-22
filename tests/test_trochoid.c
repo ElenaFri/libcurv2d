@@ -315,15 +315,23 @@ static void test_cycloids(void)
 static void test_get_params_mismatch(void)
 {
     curv2d_epitrochoid_params_t ep = { 5.0, 3.0, 2.0 };
+    curv2d_hypotrochoid_params_t hp_in = { 5.0, 3.0, 2.0 };
     curv2d_curve_t *c = NULL;
+    curv2d_curve_t *h = NULL;
     curv2d_hypotrochoid_params_t hp;
+    curv2d_epitrochoid_params_t eget;
 
     CHECK(curv2d_epitrochoid_create(&ep, &c) == CURV2D_OK);
-    /* An epitrochoid is not a hypotrochoid. */
+    CHECK(curv2d_hypotrochoid_create(&hp_in, &h) == CURV2D_OK);
+    /* An epitrochoid is not a hypotrochoid, and vice versa. */
     CHECK(curv2d_hypotrochoid_get_params(c, &hp) == CURV2D_ERR_TYPE_MISMATCH);
+    CHECK(curv2d_epitrochoid_get_params(h, &eget) == CURV2D_ERR_TYPE_MISMATCH);
     CHECK(curv2d_hypotrochoid_get_params(NULL, &hp) == CURV2D_ERR_NULL_POINTER);
     CHECK(curv2d_hypotrochoid_get_params(c, NULL) == CURV2D_ERR_NULL_POINTER);
+    CHECK(curv2d_epitrochoid_get_params(NULL, &eget) == CURV2D_ERR_NULL_POINTER);
+    CHECK(curv2d_epitrochoid_get_params(c, NULL) == CURV2D_ERR_NULL_POINTER);
     curv2d_curve_destroy(c);
+    curv2d_curve_destroy(h);
 }
 
 static void test_period_rational(void)
