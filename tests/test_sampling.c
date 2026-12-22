@@ -275,6 +275,136 @@ static void test_alloc(curv2d_curve_t *c)
     CHECK(pb.count == 0);
 }
 
+/* The batch fast path (trig recurrence) must agree with direct evaluation
+ * on the same double grid, and keep the partial-result and exact-endpoint
+ * contracts. */
+static void test_fast_path_consistency(void)
+{
+    curv2d_hypotrochoid_params_t hp = { 5.0, 3.0, 1.0 };
+    curv2d_ellipse_params_t ep = { 1.0, -1.0, 3.0, 1.0 };
+    curv2d_circle_params_t cp = { 0.0, 0.0, 2.0 };
+    curv2d_sample_params_t sp;
+    static curv2d_point_t buf[2000];
+    curv2d_curve_t *hypo = NULL;
+    curv2d_curve_t *el = NULL;
+    size_t n = 0;
+    size_t i;
+
+    CHECK(curv2d_hypotrochoid_create(&hp, &hypo) == CURV2D_OK);
+    CHECK(curv2d_ellipse_create(&ep, &el) == CURV2D_OK);
+
+    /* Two-angle kernel, 2000 points over three windings: crosses several
+     * recurrence segments. Every point must match a direct evaluation at
+     * the same double-grid parameter to within the documented tolerance. */
+    sp.mode = CURV2D_SAMPLE_BY_COUNT;
+    sp.t_start = 0.0;
+    sp.t_end = 6.0 * PI;
+    sp.count = 2000;
+    sp.step = 0.0;
+    {
+        const double stride = (sp.t_end - sp.t_start) / 1999.0;
+        CHECK(curv2d_curve_sample(hypo, &sp, buf, 2000, &n) == CURV2D_OK);
+        CHECK(n == 2000);
+        for (i = 0; i < 2000; ++i) {
+            curv2d_point_t ref;
+            double t = (i == 1999u) ? sp.t_end : sp.t_start + (double)i * stride;
+            CHECK(curv2d_curve_evaluate(hypo, t, &ref) == CURV2D_OK);
+            CHECK_APPROX(buf[i].x, ref.x, 1e-12);
+            CHECK_APPROX(buf[i].y, ref.y, 1e-12);
+        }
+    }
+
+    /* Single-angle kernel (ellipse), BY_STEP with a clamped final point. */
+    sp.mode = CURV2D_SAMPLE_BY_STEP;
+    sp.t_start = 0.0;
+    sp.t_end = 2.0 * PI;
+    sp.count = 0;
+    sp.step = 0.013;
+    CHECK(curv2d_curve_sample(el, &sp, buf, 2000, &n) == CURV2D_OK);
+    {
+        const size_t last = n - 1u;
+        curv2d_point_t ref;
+        double t;
+        CHECK(curv2d_curve_evaluate(el, sp.t_start, &ref) == CURV2D_OK);
+        CHECK_APPROX(buf[0].x, ref.x, 1e-12);
+        CHECK_APPROX(buf[0].y, ref.y, 1e-12);
+        t = sp.t_start + (double)last * sp.step;
+        if (t > sp.t_end) {
+            t = sp.t_end;
+        }
+        CHECK(curv2d_curve_evaluate(el, t, &ref) == CURV2D_OK);
+        CHECK_APPROX(buf[last].x, ref.x, 1e-12);
+        CHECK_APPROX(buf[last].y, ref.y, 1e-12);
+        /* Interior points: recurrence vs direct evaluation. */
+        for (i = 1; i < last; ++i) {
+            double ti = sp.t_start + (double)i * sp.step;
+            CHECK(curv2d_curve_evaluate(el, ti, &ref) == CURV2D_OK);
+            CHECK_APPROX(buf[i].x, ref.x, 1e-12);
+            CHECK_APPROX(buf[i].y, ref.y, 1e-12);
+        }
+    }
+
+    curv2d_curve_destroy(hypo);
+    curv2d_curve_destroy(el);
+
+    /* Partial-result contracts on the fast path: interior overflow reports
+     * the finite prefix; final-point overflow reports interior as the
+     * prefix. A circle with extreme coefficients overflows only in x. */
+    {
+        curv2d_circle_params_t big_mid = { 1.7e308, 0.0, 1.0e308 };
+        curv2d_circle_params_t big_last = { -1.7e308, 0.0, 1.0e308 };
+        curv2d_curve_t *bc = NULL;
+
+        /* t = 0 already overflows: empty prefix. */
+        CHECK(curv2d_circle_create(&big_mid, &bc) == CURV2D_OK);
+        sp.mode = CURV2D_SAMPLE_BY_COUNT;
+        sp.t_start = 0.0;
+        sp.t_end = PI;
+        sp.count = 4;
+        sp.step = 0.0;
+        CHECK(curv2d_curve_sample(bc, &sp, buf, 2000, &n) == CURV2D_ERR_NON_FINITE);
+        CHECK(n == 0);
+        curv2d_curve_destroy(bc);
+
+        /* Only the final point (t = pi) overflows: prefix is the interior. */
+        CHECK(curv2d_circle_create(&big_last, &bc) == CURV2D_OK);
+        sp.count = 3; /* t = {0, pi/2, pi} */
+        CHECK(curv2d_curve_sample(bc, &sp, buf, 2000, &n) == CURV2D_ERR_NON_FINITE);
+        CHECK(n == 2);
+        curv2d_curve_destroy(bc);
+    }
+
+    /* Transformed curve through the fast path: same points as evaluating the
+     * transformed curve directly. */
+    {
+        curv2d_curve_t *base = NULL;
+        curv2d_curve_t *moved = NULL;
+        curv2d_affine_t rot = curv2d_affine_rotation(0.4);
+        curv2d_point_t ref;
+
+        CHECK(curv2d_circle_create(&cp, &base) == CURV2D_OK);
+        CHECK(curv2d_curve_transformed_create(base, &rot, &moved) == CURV2D_OK);
+        sp.mode = CURV2D_SAMPLE_BY_COUNT;
+        sp.t_start = 0.0;
+        sp.t_end = 2.0 * PI;
+        sp.count = 500;
+        sp.step = 0.0;
+        CHECK(curv2d_curve_sample(moved, &sp, buf, 2000, &n) == CURV2D_OK);
+        CHECK(n == 500);
+        {
+            const double stride = (sp.t_end - sp.t_start) / 499.0;
+            for (i = 0; i < 500; ++i) {
+                double t = (i == 499u) ? sp.t_end : sp.t_start + (double)i * stride;
+                CHECK(curv2d_curve_evaluate(moved, t, &ref) == CURV2D_OK);
+                CHECK_APPROX(buf[i].x, ref.x, 1e-12);
+                CHECK_APPROX(buf[i].y, ref.y, 1e-12);
+            }
+        }
+        curv2d_curve_destroy(base);
+        curv2d_curve_destroy(moved);
+    }
+}
+
 int main(void)
 {
     curv2d_curve_t *c = make_unit_circle();
@@ -289,6 +419,7 @@ int main(void)
     test_invalid_params(c);
     test_overflow(c);
     test_alloc(c);
+    test_fast_path_consistency();
 
     curv2d_curve_destroy(c);
     TEST_RETURN();

@@ -913,6 +913,17 @@ if (curv2d_curve_sample_alloc(curve, &p, &out) == CURV2D_OK) {
 - **Periodic stability.** The implementation may reduce angles into a canonical
   range before `sin`/`cos` where it improves accuracy; this is internal and must
   not change documented results beyond floating-point tolerance.
+- **Sampling fast path (trig recurrence).** For the trig families (circle,
+  ellipse, hypotrochoid, epitrochoid) on uniform grids whose parameters stay
+  within `|t| <= 4096`, `curv2d_curve_sample` advances the `(cos, sin)` pairs
+  with the angle-addition theorem instead of calling libm per point,
+  re-anchoring with exact evaluations every 64 samples. Interior points may
+  therefore deviate from a direct `curv2d_curve_evaluate` at the same parameter
+  by at most ~1e-13 relative (segment drift ~64·eps plus the grid's own ulp
+  wobble); endpoints remain exact and the partial-result contract is unchanged.
+  Outside that regime (spiral families, extreme parameter grids) the reference
+  per-point path is used. A dedicated regression test compares every sampled
+  point against direct evaluation.
 - **No `errno`-style state.** Status is always returned.
 
 ---

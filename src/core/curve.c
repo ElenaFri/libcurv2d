@@ -47,19 +47,26 @@ curv2d_curve_t *curv2d_internal_curve_alloc(void)
     return curve;
 }
 
+/* Applies the curve's affine transform to a point in place (no-op when the
+ * transform is exactly the identity). */
+void curv2d_internal_transform(const curv2d_curve_t *curve,
+                               curv2d_point_t *out_point)
+{
+    if (curve->has_transform) {
+        const curv2d_affine_t *m = &curve->transform;
+        const double x = m->m00 * out_point->x + m->m01 * out_point->y + m->m02;
+        const double y = m->m10 * out_point->x + m->m11 * out_point->y + m->m12;
+        out_point->x = x;
+        out_point->y = y;
+    }
+}
+
 /* Evaluates the raw family point and applies the curve's affine transform. */
 void curv2d_internal_eval(const curv2d_curve_t *curve,
                           double t, curv2d_point_t *out_point)
 {
-    curv2d_point_t raw;
-    curve->eval(curve, t, &raw);
-    if (curve->has_transform) {
-        const curv2d_affine_t *m = &curve->transform;
-        out_point->x = m->m00 * raw.x + m->m01 * raw.y + m->m02;
-        out_point->y = m->m10 * raw.x + m->m11 * raw.y + m->m12;
-    } else {
-        *out_point = raw;
-    }
+    curve->eval(curve, t, out_point);
+    curv2d_internal_transform(curve, out_point);
 }
 
 /* ---- Introspection --------------------------------------------------------- */
@@ -262,6 +269,47 @@ curv2d_status_t curv2d_curve_sample(const curv2d_curve_t         *curve,
         return CURV2D_ERR_BUFFER_TOO_SMALL;
     }
 
+    /* Fast path: uniform-grid batch evaluation (trig recurrence) for the
+     * families that have a kernel, on grids whose double resolution is fine
+     * enough to keep the recurrence faithful to the per-point reference
+     * (see CURV2D_TRIG_FAST_T_MAX). */
+    if (curve->batch != NULL && required > 1u
+        && fmax(fabs(params->t_start), fabs(params->t_end))
+               <= CURV2D_TRIG_FAST_T_MAX) {
+        const double stride = (params->mode == CURV2D_SAMPLE_BY_COUNT)
+            ? curv2d_internal_count_stride(params, required)
+            : params->step;
+        const size_t interior = required - 1u;
+
+        /* Raw points for parameters t_start + i*stride, i in [0, interior). */
+        curve->batch(curve, params->t_start, stride, interior, out_points);
+        for (i = 0; i < interior; ++i) {
+            curv2d_internal_transform(curve, &out_points[i]);
+            if (!isfinite(out_points[i].x) || !isfinite(out_points[i].y)) {
+                *out_count = i; /* documented partial result: finite prefix */
+                return CURV2D_ERR_NON_FINITE;
+            }
+        }
+
+        /* The final parameter is pinned by the mode conventions (t_end for
+         * BY_COUNT, the clamped value for BY_STEP): evaluate it exactly,
+         * never via the recurrence. */
+        {
+            const double t_last =
+                curv2d_internal_param_at(params, required, interior, stride);
+            curv2d_point_t pt;
+            curv2d_internal_eval(curve, t_last, &pt);
+            if (!isfinite(pt.x) || !isfinite(pt.y)) {
+                *out_count = interior;
+                return CURV2D_ERR_NON_FINITE;
+            }
+            out_points[interior] = pt;
+        }
+        *out_count = required;
+        return CURV2D_OK;
+    }
+
+    /* Generic per-point path (reference implementation). */
     {
         const double stride = curv2d_internal_count_stride(params, required);
         for (i = 0; i < required; ++i) {

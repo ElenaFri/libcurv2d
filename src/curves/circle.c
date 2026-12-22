@@ -10,15 +10,6 @@
 
 #include "internal/curve_internal.h"
 
-static void curv2d_circle_eval(const curv2d_curve_t *curve,
-                               double                t,
-                               curv2d_point_t       *out_point)
-{
-    const curv2d_circle_params_t *p = &curve->params.circle;
-    out_point->x = p->cx + p->r * cos(t);
-    out_point->y = p->cy + p->r * sin(t);
-}
-
 /* Exact AABB of a circle under the curve's affine transform. A circle is an
  * ellipse with a == b == r, so delegate to the shared closed form. */
 static curv2d_status_t curv2d_circle_bounds_exact(const curv2d_curve_t *curve,
@@ -56,9 +47,13 @@ curv2d_status_t curv2d_circle_create(const curv2d_circle_params_t *params,
     curve->suggested_domain.t_min = 0.0;
     curve->suggested_domain.t_max = CURV2D_TWO_PI;
     curve->closure = CURV2D_CLOSURE_CLOSED;
-    curve->eval = curv2d_circle_eval;
+    curve->eval = curv2d_trig_eval;
+    curve->batch = curv2d_trig_batch;
     curve->bounds_exact = curv2d_circle_bounds_exact;
     curve->params.circle = *params;
+    /* Kernel coefficients: x = cx + r*cos(t), y = cy + r*sin(t). */
+    curv2d_internal_trig_init_single(curve, params->cx, params->cy,
+                                     params->r, params->r);
 
     *out_curve = curve;
     return CURV2D_OK;

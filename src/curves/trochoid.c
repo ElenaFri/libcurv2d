@@ -18,30 +18,6 @@
 
 #include "internal/curve_internal.h"
 
-static void curv2d_hypotrochoid_eval(const curv2d_curve_t *curve,
-                                     double                t,
-                                     curv2d_point_t       *out_point)
-{
-    const curv2d_hypotrochoid_params_t *p = &curve->params.hypotrochoid;
-    const double base = curve->cached.hypotrochoid[0];  /* R - r, precomputed */
-    const double ratio = curve->cached.hypotrochoid[1]; /* (R - r)/r, precomputed */
-
-    out_point->x = base * cos(t) + p->d * cos(ratio * t);
-    out_point->y = base * sin(t) - p->d * sin(ratio * t);
-}
-
-static void curv2d_epitrochoid_eval(const curv2d_curve_t *curve,
-                                    double                t,
-                                    curv2d_point_t       *out_point)
-{
-    const curv2d_epitrochoid_params_t *p = &curve->params.epitrochoid;
-    const double base = curve->cached.epitrochoid[0];  /* R + r, precomputed */
-    const double ratio = curve->cached.epitrochoid[1]; /* (R + r)/r, precomputed */
-
-    out_point->x = base * cos(t) - p->d * cos(ratio * t);
-    out_point->y = base * sin(t) - p->d * sin(ratio * t);
-}
-
 /* Shared parameter validation for both trochoid families. */
 static curv2d_status_t curv2d_trochoid_validate(double R, double r, double d)
 {
@@ -74,13 +50,14 @@ static curv2d_status_t curv2d_build_hypotrochoid(double R, double r, double d,
     curve->suggested_domain.t_min = 0.0;
     curve->suggested_domain.t_max = CURV2D_TWO_PI;
     curve->closure = CURV2D_CLOSURE_UNKNOWN;
-    curve->eval = curv2d_hypotrochoid_eval;
+    curve->eval = curv2d_trig_eval;
+    curve->batch = curv2d_trig_batch;
     curve->params.hypotrochoid.R = R;
     curve->params.hypotrochoid.r = r;
     curve->params.hypotrochoid.d = d;
-    /* Immutable curve: cache the eval constants once. */
-    curve->cached.hypotrochoid[0] = R - r;
-    curve->cached.hypotrochoid[1] = (R - r) / r;
+    /* Kernel coefficients: x = (R-r)*cos(t) + d*cos(k t),
+     * y = (R-r)*sin(t) - d*sin(k t), with k = (R-r)/r. */
+    curv2d_internal_trig_init_trochoid(curve, R - r, (R - r) / r, d, 0);
     *out_curve = curve;
     return CURV2D_OK;
 }
@@ -103,13 +80,14 @@ static curv2d_status_t curv2d_build_epitrochoid(double R, double r, double d,
     curve->suggested_domain.t_min = 0.0;
     curve->suggested_domain.t_max = CURV2D_TWO_PI;
     curve->closure = CURV2D_CLOSURE_UNKNOWN;
-    curve->eval = curv2d_epitrochoid_eval;
+    curve->eval = curv2d_trig_eval;
+    curve->batch = curv2d_trig_batch;
     curve->params.epitrochoid.R = R;
     curve->params.epitrochoid.r = r;
     curve->params.epitrochoid.d = d;
-    /* Immutable curve: cache the eval constants once. */
-    curve->cached.epitrochoid[0] = R + r;
-    curve->cached.epitrochoid[1] = (R + r) / r;
+    /* Kernel coefficients: x = (R+r)*cos(t) - d*cos(k t),
+     * y = (R+r)*sin(t) - d*sin(k t), with k = (R+r)/r. */
+    curv2d_internal_trig_init_trochoid(curve, R + r, (R + r) / r, d, 1);
     *out_curve = curve;
     return CURV2D_OK;
 }

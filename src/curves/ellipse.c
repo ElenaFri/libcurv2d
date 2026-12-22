@@ -10,15 +10,6 @@
 
 #include "internal/curve_internal.h"
 
-static void curv2d_ellipse_eval(const curv2d_curve_t *curve,
-                                double                t,
-                                curv2d_point_t       *out_point)
-{
-    const curv2d_ellipse_params_t *p = &curve->params.ellipse;
-    out_point->x = p->cx + p->a * cos(t);
-    out_point->y = p->cy + p->b * sin(t);
-}
-
 /* Exact AABB of an ellipse centred at (cx, cy) with semi-axes (a, b) under
  * the curve's affine transform. Shared by the ellipse and circle families
  * (a circle is an ellipse with a == b == r).
@@ -84,9 +75,13 @@ curv2d_status_t curv2d_ellipse_create(const curv2d_ellipse_params_t *params,
     curve->suggested_domain.t_min = 0.0;
     curve->suggested_domain.t_max = CURV2D_TWO_PI;
     curve->closure = CURV2D_CLOSURE_CLOSED;
-    curve->eval = curv2d_ellipse_eval;
+    curve->eval = curv2d_trig_eval;
+    curve->batch = curv2d_trig_batch;
     curve->bounds_exact = curv2d_ellipse_bounds_exact;
     curve->params.ellipse = *params;
+    /* Kernel coefficients: x = cx + a*cos(t), y = cy + b*sin(t). */
+    curv2d_internal_trig_init_single(curve, params->cx, params->cy,
+                                     params->a, params->b);
 
     *out_curve = curve;
     return CURV2D_OK;
