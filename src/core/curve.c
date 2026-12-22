@@ -13,7 +13,7 @@
 #include "internal/curve_internal.h"
 
 /* Relative tolerance used by BY_STEP to snap span/step to an integer when the
- * step divides the span (near-)exactly. See API_DESIGN.md section 8.2. */
+ * step divides the span (near-)exactly. See API_DESIGN.md section 7.1. */
 #define CURV2D_SAMPLE_EPS 1e-9
 
 /* ---- Allocation ------------------------------------------------------------ */

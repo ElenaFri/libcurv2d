@@ -2,7 +2,7 @@
  * libcurv2d - types.h
  *
  * Fundamental value types and the library-wide status (error) enumeration.
- * See docs/API_DESIGN.md sections 3 for the full contract.
+ * See docs/API_DESIGN.md section 3 for the full contract.
  */
 #ifndef CURV2D_TYPES_H
 #define CURV2D_TYPES_H
@@ -26,7 +26,7 @@ typedef struct {
 /* A closed parameter interval [t_min, t_max].
  *
  * Used both for a curve's suggested default domain and for a caller's chosen
- * sampling interval; these are distinct concepts (see API_DESIGN.md section 7). */
+ * sampling interval; these are distinct concepts (see API_DESIGN.md section 6). */
 typedef struct {
     double t_min;
     double t_max;
@@ -67,7 +67,7 @@ typedef enum {
 
 /* Whether a curve forms a closed loop is an exact analytic property; it may
  * also be unknown (the library does not infer rationality from floating-point
- * ratios). See API_DESIGN.md section 7. */
+ * ratios). See API_DESIGN.md section 6. */
 typedef enum {
     CURV2D_CLOSURE_UNKNOWN = 0, /* Not determined by the library (default). */
     CURV2D_CLOSURE_OPEN,        /* Proven open over the suggested domain. */

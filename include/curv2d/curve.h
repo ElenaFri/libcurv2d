@@ -3,7 +3,7 @@
  *
  * The generic curve interface: the opaque curve handle, evaluation,
  * introspection, destruction, and sampling (both memory modes).
- * See docs/API_DESIGN.md sections 5 and 8 for the full contract.
+ * See docs/API_DESIGN.md sections 4 and 7 for the full contract.
  */
 #ifndef CURV2D_CURVE_H
 #define CURV2D_CURVE_H

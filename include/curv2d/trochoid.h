@@ -19,7 +19,7 @@
  * closes) only when R : r is rational; the library does NOT infer this from the
  * floating-point ratio, so the reported closure is CURV2D_CLOSURE_UNKNOWN and
  * the suggested domain is a single base revolution [0, 2*pi]. The caller chooses
- * how many windings to sample (see docs/API_DESIGN.md section 7).
+ * how many windings to sample (see docs/API_DESIGN.md section 6).
  */
 #ifndef CURV2D_TROCHOID_H
 #define CURV2D_TROCHOID_H
@@ -95,7 +95,7 @@ curv2d_status_t curv2d_epitrochoid_get_params(const curv2d_curve_t        *curve
                                               curv2d_epitrochoid_params_t *out_params);
 
 /* Exact closing period for an INTEGER-ratio trochoid. The library does not infer
- * rationality from a curve's floating-point R/r (see API_DESIGN.md section 7);
+ * rationality from a curve's floating-point R/r (see API_DESIGN.md section 6);
  * this helper lets a caller that knows the integer ratio obtain the domain over
  * which the curve closes: t in [0, 2*pi * (r_int / gcd(R_int, r_int))].
  * Writes the closed domain to *out_domain and CURV2D_CLOSURE_CLOSED to
